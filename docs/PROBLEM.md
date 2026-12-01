@@ -38,7 +38,7 @@ Use a seven-day pilot. At the end of the week, each participant reviews their di
 
 | Measure | How to count it | Pilot target |
 | --- | --- | --- |
-| Weekly plan completion | Per student, divide planned items solved on their scheduled day by all items scheduled that week. Each item asks for one solve in its named topic. | Median completion of at least 60% |
+| Weekly plan completion | Per student, divide the number of planned Codeforces problems solved on their scheduled day by the total number of problems scheduled that week. | Median completion of at least 60% |
 | Neglected topics revisited | Among students who identify a topic they avoided for at least 14 days before the pilot, count how many attempt a planned problem in that topic during the week. | At least two thirds of eligible students. Report the measure as unavailable if none qualify. |
 | Digest reliability | Divide scheduled digests accepted by Telegram by all scheduled sends, using the daily job results. | At least 95% |
 
@@ -49,10 +49,10 @@ One developer can ship the following MUST-haves in three weekly increments.
 | Week | MUST-have | Done when |
 | --- | --- | --- |
 | 1 | Accept public handles, remember them in browser localStorage and fetch available topic activity. Cache responses and limit Codeforces requests to one per second. | A student with either handle can view available progress and see a clear status for missing, private or rate-limited data. |
-| 2 | Map overlapping topic names, rank topics using observed struggle and time since practice, and schedule spaced reviews. | The student sees one or two topic-level practice items for today with a short reason for each. Scoring and scheduling have tests with fixed dates. |
-| 3 | Deliver the plan through a scheduled GitHub Actions job using configured handles and Telegram secrets. Deploy the web view to Vercel. | One configured chat receives the daily digest. The job records delivery success or failure so the developer can check the pilot. |
+| 2 | Map overlapping topic names, rank topics using observed struggle and time since practice, and schedule spaced reviews. Select 3–5 Codeforces problems in weak topics with ratings near the student's level, excluding problems they have already solved. | The daily plan shows a link and a one-line reason for each recommended problem. Scoring and scheduling have tests with fixed dates. |
+| 3 | Deliver the plan through a scheduled GitHub Actions job using configured handles and Telegram secrets. Deploy the web view to Vercel. | One configured chat receives the daily digest with links to the recommended problems. The job records delivery success or failure so the developer can check the pilot. |
 
-**NOT-in-v1** includes accounts, a database, cross-device sync, self-service Telegram subscriptions, private submission imports, individual problem recommendations and company-specific study tracks. Pilot participants can review their week manually.
+**NOT-in-v1** includes accounts, a database, cross-device sync, self-service Telegram subscriptions, private submission imports and company-specific study tracks. Pilot participants can review their week manually.
 
 ## Risks and assumptions
 
