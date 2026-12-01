@@ -4,7 +4,7 @@ A coding-practice coach that turns your Codeforces and LeetCode progress into a 
 
 ## Problem
 
-A student can see their submission history on each platform and still have trouble deciding which topic needs practice today.
+Students preparing for placements often return to familiar problems while topics like dynamic programming and graphs go untouched for weeks. PrepPulse uses public Codeforces and LeetCode progress to suggest what to practise next, as described in the [problem definition and v1 scope](docs/PROBLEM.md).
 
 ## Features
 
@@ -25,7 +25,7 @@ This milestone contains project documentation. Once the Next.js scaffold lands, 
 
 | Stage | Work and evidence |
 | --- | --- |
-| Understand | Project scope captured in [Entry 01](evidence/EVIDENCE_PACK.md#entry-01). |
+| Understand | [Problem definition and v1 scope](docs/PROBLEM.md) · [Evidence entry 01](evidence/EVIDENCE_PACK.md#entry-01). |
 | Plan | Repository layout and engineering rules recorded in [AGENTS.md](AGENTS.md). |
 | Build | Pending |
 | Test | Pending |
