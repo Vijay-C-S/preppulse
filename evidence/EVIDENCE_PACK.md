@@ -7,6 +7,9 @@
 | Understand ([Entry 03, Run A](#run-a)) | Codex cloud | GPT 6.2 Astra | High | Open-ended reasoning about users and scope benefits from deeper reasoning; wrong scope is expensive later. | [PR #1](https://github.com/Vijay-C-S/preppulse/pull/1) |
 | Understand ([Entry 03, Run B](#run-b)) | Codex cloud | GPT 6.2 Sol | Low | Downshifted for a precisely specified correction; no open-ended reasoning needed. | [PR #1](https://github.com/Vijay-C-S/preppulse/pull/1) |
 | Understand ([Entry 04](#entry-04)) | Codex CLI | GPT 6.2 Sol | Medium | Well-defined investigation, but API quirks and rate limits need care; medium is enough, high would be overkill. | [`f3dc9a9`](https://github.com/Vijay-C-S/preppulse/commit/f3dc9a9) |
+| Plan ([Entry 05, Run A](#run-a--architecture-design)) | Codex CLI | GPT 6.2 Astra | High | Architecture decisions are expensive to change later and the scoring formula needs careful reasoning, so I upshifted to the strong model at high effort. | [`a8bf13e`](https://github.com/Vijay-C-S/preppulse/commit/a8bf13e) |
+| Plan ([Entry 05, Run B](#run-b--infrastructure-simplification)) | Codex CLI | GPT 6.2 Astra | Medium | The direction is decided, but the change spans two documents and must stay consistent, so the strong model at medium. High isn't needed because I'm not asking it to design anything new. | [`2eaf74d`](https://github.com/Vijay-C-S/preppulse/commit/2eaf74d) |
+| Plan ([Entry 06](#entry-06)) | Codex CLI | GPT 6.2 Sol | Low | Turning a finished design into a checklist is mechanical, so low effort is enough. | [`0eb8213`](https://github.com/Vijay-C-S/preppulse/commit/0eb8213) |
 
 ## Entry 01
 
@@ -82,6 +85,8 @@ Commit as "docs: complete evidence entry 01, tidy .gitignore" and show me the di
 **What Codex did** Updated Entry 01 and its summary row, embedded the foundation screenshot, and removed the `_private/` ignore rule.  
 **What I accepted/changed** Accepted as-is after reviewing the diff.  
 **Result** Recorded in `docs: complete evidence entry 01, tidy .gitignore`.
+
+![Entry 02 housekeeping screenshot](screenshots/02-housekeeping.png)
 
 **Learning** Low effort is enough when the prompt specifies every edit.
 
@@ -190,6 +195,133 @@ Commit as "docs: data source feasibility" and push.
 ![Entry 04 API probe screenshot](screenshots/04-apis.png)
 
 **Learning** Check agent rules against the official API docs. A wrong limit in AGENTS.md would have been copied into every fetcher.
+
+## Entry 05
+
+**Date** 2026-12-02
+
+**Stage** Plan
+
+### Run A · Architecture design
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Astra, high.
+
+**Why this choice** Architecture decisions are expensive to change later and the scoring formula needs careful reasoning, so I upshifted to the strong model at high effort.
+
+#### Exact prompt
+
+```text
+Read AGENTS.md, docs/PROBLEM.md and docs/DATA_SOURCES.md first.
+
+Design the v1 architecture for PrepPulse. Do not write implementation code.
+
+Write docs/ARCHITECTURE.md containing:
+1. Component diagram (mermaid): sources (Codeforces, LeetCode), cache, core logic, Next.js UI
+   + /api/analyze route, Telegram notifier, GitHub Actions daily job.
+2. TypeScript types for: Submission, TopicStat, WeaknessScore, CandidateProblem, PracticePlan, PlanItem,
+   and a SourceResult type that carries partial or unavailable data (unknown handle, private profile, rate limited).
+3. Topic taxonomy: how Codeforces tags and LeetCode topic tags map to one shared topic list (show the mapping table).
+4. Weakness scoring formula combining (a) solved count per topic vs the user's average, (b) days since
+   the last solve in that topic, (c) failure rate (Codeforces only, since LeetCode exposes no failed verdicts).
+   Explain how missing LeetCode data and cold starts (few submissions) are handled, with a worked example.
+5. Spaced-repetition rule for revisiting topics (intervals 1, 3, 7, 14 days) and what resets it.
+6. Daily plan: pick 3-5 unsolved Codeforces problems from problemset.problems by weak topic, with a rating
+   near the user's level, at most 2 per topic, no duplicates, and a one-line reason each. Define tie-breaking
+   so results are deterministic for a given date.
+7. Error handling, caching (per-user snapshots vs the shared problem catalog, TTLs) and the
+   one-request-every-two-seconds Codeforces limit.
+8. Where time is injected so that core functions stay pure and testable.
+
+Also write docs/DECISIONS.md with 4-6 short ADRs (context, decision, consequences), e.g. no database in v1,
+Next.js on Vercel, Codeforces as the primary source with LeetCode as supplemental, GitHub Actions for the
+daily digest, topic-level spaced repetition.
+
+Update the README "Plan" row to link both docs.
+Commit as "docs: v1 architecture and decisions" and push.
+```
+
+**Result** [`a8bf13e`](https://github.com/Vijay-C-S/preppulse/commit/a8bf13e).
+
+### Run B · Infrastructure simplification
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Astra, medium.
+
+**Why this choice** The direction is decided, but the change spans two documents and must stay consistent, so the strong model at medium. High isn't needed because I'm not asking it to design anything new.
+
+#### Exact prompt
+
+```text
+Read AGENTS.md, docs/ARCHITECTURE.md and docs/DECISIONS.md.
+
+Review feedback: the infrastructure is over-engineered for a solo 3-week pilot. Simplify it while keeping
+the contracts, taxonomy, weakness scoring, topic reviews and plan selection rules exactly as they are.
+
+1. Remove shared object storage and the distributed Codeforces lease. Use an in-process cache
+   (module-level Map with the same TTLs) and an in-process Codeforces limiter (one request every two seconds)
+   in src/lib/sources. Document the accepted trade-off: separate Vercel instances do not share cache or limiter,
+   which is acceptable for pilot traffic.
+2. The daily digest must not call the deployed route. scripts/daily-digest.ts runs in GitHub Actions and imports
+   src/lib/sources and src/lib/core directly. Both the route and the script call one shared analyze function so the
+   rules stay identical. Update the mermaid diagram.
+3. Fetch the full Codeforces history with a single user.status request (omit from/count). Remove pagination,
+   checkpointing, resume and periodic rebuild logic. Keep the rule that recommendations need a complete,
+   fresh accepted-key set.
+4. Update ADR 01, 02 and 04 to match, and add a short "Alternatives considered" line to each one that records the
+   shared-storage design as rejected for v1 and why.
+
+Keep every other section unchanged. Commit as "docs: simplify v1 infrastructure" and push.
+```
+
+**Result** [`2eaf74d`](https://github.com/Vijay-C-S/preppulse/commit/2eaf74d).
+
+**What Codex did** Run A wrote the architecture (component diagram, typed contracts, 14-topic taxonomy, weighted weakness formula with a worked example, topic review rules, deterministic plan selection, caching and failure handling) and 5 ADRs. Run B removed the shared storage and distributed lease, made the digest call a shared analyze function locally, and replaced paginated history with a single user.status request.
+
+**What I accepted/changed** I accepted the contracts, taxonomy, scoring, reviews and selection rules. I rejected the infrastructure as over-engineered for a solo pilot. Shared object storage with a distributed lease brought back external storage despite "no database in v1". Calling the deployed Vercel route made the digest depend on deploy uptime. Paginated history was unnecessary because user.status returns the full history in one call.
+
+**Result** Commits [`a8bf13e`](https://github.com/Vijay-C-S/preppulse/commit/a8bf13e) and [`2eaf74d`](https://github.com/Vijay-C-S/preppulse/commit/2eaf74d).
+
+![Entry 05 architecture screenshot](screenshots/05-architecture.png)
+
+**Learning** High effort produces thorough designs, but it can over-build. Review generated architecture against the project's real constraints (solo, 3 weeks, no database) and simplify before writing code.
+
+## Entry 06
+
+**Date** 2026-12-02
+
+**Stage** Plan
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, low.
+
+**Why this choice** Turning a finished design into a checklist is mechanical, so low effort is enough.
+
+### Exact prompt
+
+```text
+Read AGENTS.md, docs/PROBLEM.md, docs/ARCHITECTURE.md and docs/DECISIONS.md.
+
+Create docs/TASKS.md: an ordered checklist of small tasks, each completable in one Codex session (under 2 hours),
+grouped by stage: Build, Test, Review, Deploy, Automate. Include at least: Next.js scaffold, Codeforces adapter
+with cache and limiter, LeetCode adapter, topic taxonomy, weakness scoring, topic reviews, plan selection,
+shared analyze function, /api/analyze route, UI, coverage, scenario tests, Vercel deploy, CI workflow,
+Telegram notifier and daily digest workflow.
+Each task: ID (e.g. B1), title, files touched, acceptance criteria (2-4 bullets), and the architecture section it implements.
+
+Then create one GitHub issue per task with gh: title "<ID>: <title>", body = the task's files and
+acceptance criteria, and a label per stage (create the labels build, test, review, deploy, automate if missing).
+Add each issue number next to its task in docs/TASKS.md.
+Update the README "Plan" row to also link docs/TASKS.md.
+Commit as "docs: task breakdown and issues" and push.
+```
+
+**What Codex did** Created docs/TASKS.md with 23 tasks (B1-B15, T1-T2, R1, D1, A1-A4), each with files, acceptance criteria and an architecture reference, and opened GitHub issues #2-#24 with stage labels.
+
+**What I accepted/changed** Accepted as-is after checking that every architecture section maps to a task.
+
+**Result** Commit [`0eb8213`](https://github.com/Vijay-C-S/preppulse/commit/0eb8213) and [issues #2–#24](https://github.com/Vijay-C-S/preppulse/issues).
+
+![Entry 06 task checklist screenshot](screenshots/06-tasks.png)
+
+**Learning** Issues that carry acceptance criteria turn each future Codex session into a self-contained, checkable task.
 
 ## Entry template
 
