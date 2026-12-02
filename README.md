@@ -26,7 +26,7 @@ This milestone contains project documentation. Once the Next.js scaffold lands, 
 | Stage | Work and evidence |
 | --- | --- |
 | Understand | [Problem definition and v1 scope](docs/PROBLEM.md) · [Data source feasibility](docs/DATA_SOURCES.md) · [Evidence entry 01](evidence/EVIDENCE_PACK.md#entry-01). |
-| Plan | [V1 architecture](docs/ARCHITECTURE.md) · [Architecture decisions](docs/DECISIONS.md) · [Repository layout and engineering rules](AGENTS.md). |
+| Plan | [V1 architecture](docs/ARCHITECTURE.md) · [Architecture decisions](docs/DECISIONS.md) · [Task checklist](docs/TASKS.md) · [Repository layout and engineering rules](AGENTS.md). |
 | Build | Pending |
 | Test | Pending |
 | Review | Pending |
