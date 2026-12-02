@@ -6,6 +6,7 @@
 | Housekeeping | Codex CLI | GPT 6.2 Sol | Low | Small mechanical doc edits don't need deep reasoning; low effort is faster and cheaper. | [Entry 02](#entry-02) |
 | Understand ([Entry 03, Run A](#run-a)) | Codex cloud | GPT 6.2 Astra | High | Open-ended reasoning about users and scope benefits from deeper reasoning; wrong scope is expensive later. | [PR #1](https://github.com/Vijay-C-S/preppulse/pull/1) |
 | Understand ([Entry 03, Run B](#run-b)) | Codex cloud | GPT 6.2 Sol | Low | Downshifted for a precisely specified correction; no open-ended reasoning needed. | [PR #1](https://github.com/Vijay-C-S/preppulse/pull/1) |
+| Understand ([Entry 04](#entry-04)) | Codex CLI | GPT 6.2 Sol | Medium | Well-defined investigation, but API quirks and rate limits need care; medium is enough, high would be overkill. | [`f3dc9a9`](https://github.com/Vijay-C-S/preppulse/commit/f3dc9a9) |
 
 ## Entry 01
 
@@ -147,6 +148,48 @@ Keep everything else unchanged. Update the PR.
 ![Entry 03 problem definition screenshot](screenshots/03-problem.png)
 
 **Learning** Review AI-proposed scope against the product's core value. A reasonable-looking scope can quietly drop the main feature.
+
+## Entry 04
+
+**Date** 2026-12-02\
+**Stage** Understand\
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, medium.\
+**Why this choice** Well-defined investigation, but API quirks and rate limits need care; medium is enough, high would be overkill.
+
+### Exact prompt
+
+```text
+Read AGENTS.md and docs/PROBLEM.md first.
+
+Investigate the data sources for PrepPulse (no app code yet):
+1. Codeforces official API: user.info, user.status and problemset.problems. Which fields give
+   problem tags, rating, verdict and submission time? What are the rate limits and error responses
+   (unknown handle, rate limited)?
+2. LeetCode public GraphQL (https://leetcode.com/graphql): which queries return a user's solved
+   counts per topic tag and recent accepted submissions? Note the limitations, how private or
+   unknown profiles behave, and that the API is unofficial.
+
+Write a small throwaway script, scripts/explore-apis.ts, runnable with `npx tsx scripts/explore-apis.ts <cfHandle> <lcHandle>`
+(default Codeforces handle "tourist"). It fetches both platforms and prints a short summary: solved count per tag,
+5 most recent accepted problems, and how long each request took. Use a 10s timeout on every fetch
+and wait at least 1 second between Codeforces requests. No secrets.
+
+Then write docs/DATA_SOURCES.md: endpoints, the fields we will use, sample response shapes (trimmed),
+rate limits, error cases, risks, and fallbacks (e.g. if LeetCode GraphQL breaks, Codeforces alone still works).
+Update the README "Understand" row to also link docs/DATA_SOURCES.md.
+
+Commit as "docs: data source feasibility" and push.
+```
+
+**What Codex did** Wrote `scripts/explore-apis.ts` and `docs/DATA_SOURCES.md`, ran live checks against tourist (Codeforces) and lee215 (LeetCode), and confirmed that unknown handles return errors on both platforms.
+
+**What I accepted/changed** Accepted the probe and the documentation. Codex found that the official Codeforces limit is one request every two seconds, which contradicted AGENTS.md (one per second), so I had AGENTS.md rule 4 corrected. LeetCode private-profile behaviour is still unverified and is noted as a risk.
+
+**Result** Commit [`f3dc9a9`](https://github.com/Vijay-C-S/preppulse/commit/f3dc9a9) plus this commit.
+
+![Entry 04 API probe screenshot](screenshots/04-apis.png)
+
+**Learning** Check agent rules against the official API docs. A wrong limit in AGENTS.md would have been copied into every fetcher.
 
 ## Entry template
 

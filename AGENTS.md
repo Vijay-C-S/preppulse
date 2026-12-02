@@ -26,7 +26,7 @@ After the app scaffold lands, use `npm install` to install dependencies, `npm ru
 1. Keep core logic free of network calls and I/O. Pass time as an argument wherever results depend on the clock.
 2. Cover every new core function and its edge cases with Vitest.
 3. Keep network calls in sources and notify. Use timeouts, typed responses, and graceful handling of private profiles, unknown handles, and rate limits.
-4. Cache responses and limit Codeforces traffic to one request per second.
+4. Cache responses and limit Codeforces traffic to one request every two seconds (the official API limit).
 5. Read TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, CF_HANDLE, and LC_HANDLE from process.env. Never commit secrets. Keep the local .env.example current using placeholders.
 6. Keep changes focused. Use clear names and comment only where the reasoning is non-obvious.
 
