@@ -19,7 +19,24 @@ The Vercel demo link will appear here after deployment.
 
 ## Run locally
 
-This milestone contains project documentation. Once the Next.js scaffold lands, run `npm install` followed by `npm run dev`.
+Use Node.js 22.12 or later.
+
+```sh
+npm install
+npm run dev
+```
+
+Open [localhost:3000](http://localhost:3000) to view the starter page.
+
+```sh
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm start
+```
+
+`npm start` serves the production build.
 
 ## How Codex was used
 
