@@ -1,0 +1,144 @@
+# PrepPulse v1 architecture
+
+A student enters either public handle and sees available topic progress. With a complete Codeforces solve history, PrepPulse can also suggest three to five unsolved problems. The web view and daily digest use the same analysis route and planning rules. [Pilot scope](PROBLEM.md) · [Source fields and failure examples](DATA_SOURCES.md)
+
+## Components and request flow
+
+```mermaid
+flowchart LR
+  ui["Next.js UI · handles in localStorage"] -->|handles| route["POST /api/analyze · Vercel"]
+  job["GitHub Actions daily job"] -->|configured handles| route
+  route --> cache["Source adapters and snapshot cache"]
+  cache --> gate["Shared Codeforces request limiter"]
+  gate --> cf["Codeforces official API"]
+  cache --> lc["LeetCode public GraphQL"]
+  cache -->|typed snapshots| core["Pure core · normalize, score, schedule, select"]
+  core -->|plan and source status| route
+  route -->|JSON| ui
+  route -->|JSON| job
+  job --> notify["Telegram notifier"]
+  notify --> chat["Configured Telegram chat"]
+```
+
+The App Router handler validates and trims handle strings, requires at least one handle, captures one analysis instant and requests the two sources independently. It returns a plan and per-source status, including when only progress is available. Malformed input gets HTTP 400. The UI stores handles locally and renders source age alongside partial results. The daily CLI passes `CF_HANDLE` and/or `LC_HANDLE` from the environment to the deployed route. Only the notifier reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. It sends one summary with links and reasons, or an explicit availability summary, and records Telegram acceptance or failure in the job result.
+
+## Contracts
+
+These TypeScript declarations describe normalized data crossing the adapter, core and presentation boundaries. Dates ending in `Day` are UTC calendar dates (`YYYY-MM-DD`). Instants ending in `At` are ISO 8601 UTC strings.
+
+```ts
+type Platform = "cf" | "lc";
+type Topic = "implementation" | "math" | "greedy" | "dp" | "graphs" | "trees"
+  | "strings" | "search" | "sorting" | "data-structures" | "two-pointers"
+  | "bitwise" | "combinatorics" | "geometry";
+
+type SourceIssue = {
+  scope: "profile" | "history" | "topicCounts" | "recent" | "catalog" | "tags";
+  code: "unknownHandle" | "privateProfile" | "rateLimited" | "timeout"
+    | "upstream" | "hiddenOrMissing" | "incomplete" | "stale" | "notConfigured";
+  retryAt?: string;
+};
+type SourceResult<T> =
+  | { status: "ok"; data: T; fetchedAt: string }
+  | { status: "partial"; data: Partial<T>; fetchedAt: string; issues: SourceIssue[] }
+  | { status: "unavailable"; data: null; issues: SourceIssue[] };
+
+type Submission = {
+  source: Platform; id: string; problemKey: string; submittedAt: string;
+  outcome: "accepted" | "failed" | "unclassified"; topics: Topic[];
+};
+type TopicStat = {
+  topic: Topic; cfSolved: number | null; lcSolved: number | null;
+  cfJudged: number; cfFailed: number; lastSolveDay: string | null;
+  nextReviewDay: string | null;
+};
+type WeaknessScore = {
+  topic: Topic; deficit: number | null; recency: number | null;
+  failure: number | null; score: number | null; confidence: "low" | "normal";
+};
+type CandidateProblem = {
+  key: string; name: string; url: string; rating: number; topics: Topic[];
+};
+type PlanItem = { problem: CandidateProblem; primaryTopic: Topic; reason: string };
+type PracticePlan = {
+  planDay: string; stats: TopicStat[]; scores: WeaknessScore[]; items: PlanItem[];
+  status: "ready" | "short" | "progressOnly"; explanation: string;
+};
+```
+
+Use separate source results for the CF profile/history, LC profile activity and shared CF catalog. History payloads include a completeness flag, submissions, and the set of accepted problem keys. LC payloads carry aggregate counts separately from recent submissions. A missing field means unknown. A successfully retrieved empty history is evidence of zero activity. Include a scoped issue for each missing or stale part of a partial result.
+
+## Shared topic taxonomy
+
+The left column is the closed v1 topic list. The other columns are the exact aliases recognized after trimming, lowercasing and replacing runs of whitespace or hyphens with a single space. Match CF tag text and LC tag slugs. Preserve unmapped tags for diagnostics and omit them from scoring. Mapping covers a pilot subset of each platform's vocabulary.
+
+| Topic | Codeforces tags | LeetCode slugs |
+| --- | --- | --- |
+| implementation | implementation, constructive algorithms, brute force | array, simulation, enumeration |
+| math | math, number theory | math, number-theory |
+| greedy | greedy | greedy |
+| dp | dp | dynamic-programming |
+| graphs | graphs, dfs and similar, shortest paths, graph matchings | graph, graph-theory, depth-first-search, breadth-first-search, shortest-path |
+| trees | trees | tree, binary-tree, binary-search-tree |
+| strings | strings, string suffix structures | string, string-matching, suffix-array |
+| search | binary search, ternary search | binary-search |
+| sorting | sortings | sorting |
+| data-structures | data structures, dsu | hash-table, stack, queue, heap-priority-queue, segment-tree, union-find |
+| two-pointers | two pointers | two-pointers, sliding-window |
+| bitwise | bitmasks | bit-manipulation, bitmask |
+| combinatorics | combinatorics, probabilities | combinatorics, probability-and-statistics |
+| geometry | geometry | geometry |
+
+Count each distinct CF problem once per mapped topic. Multiple submissions can still supply multiple judged attempts. Within LC's aggregate counts, take the maximum across aliases for a topic. This gives a conservative lower bound because the same problem can appear under several aliases and the aggregate has no problem IDs. Add counts across platforms as separate catalogs. Never add recent LC submissions to its aggregate. Attribute their dates only when cached question metadata resolves the slug to topics.
+
+## Weakness scoring
+
+Use all 14 topics as the comparison set. Use complete CF history for CF counts and complete LC skill groups for LC counts. In a usable count source, an absent tag contributes zero. Drop an incomplete count source from the comparison for every topic to keep denominators comparable. Other independently usable signals from that source can still contribute.
+
+For topic t, let S be its summed count from usable sources and A be the arithmetic mean of those counts across the 14 topics. Compute the following terms in [0, 1].
+
+| Signal | Weight | Definition |
+| --- | ---: | --- |
+| Solved deficit D | 0.45 | max(0, 1 − S/A). Omit when no count source is usable or A = 0. |
+| Recency R | 0.35 | min(1, days since the latest observed tagged acceptance / 14). Omit when there is no dated solve. |
+| Failure F | 0.20 | CF failed attempts divided by CF judged attempts in the topic. Omit with zero judged attempts or incomplete CF history. |
+
+Use UTC day differences through the analysis instant. Deduplicate submissions by platform and ID. Count CF OK as accepted and contestant failures such as wrong answer, compilation error and time limit exceeded as failed. Exclude pending, skipped, system/judge failures and unfamiliar verdicts from both sides of the ratio. LC contributes no failure observations. The score is 100 × the sum of available weighted terms divided by the sum of their weights. Keep full precision for ranking and display rounded whole numbers. With no usable term, return null.
+
+**Worked example.** LC is unavailable. A complete CF history has 56 topic credits across 14 topics, so A = 4. DP has two distinct solved problems, its latest solve was seven days ago, and three of its five judged attempts failed. D = 0.5, R = 0.5, F = 0.6. The score is 100 × (0.45 × 0.5 + 0.35 × 0.5 + 0.20 × 0.6) = 52. With only LC data, D = 0.5 and R = 0.5 would give 100 × 0.40 / 0.80 = 50. A recent list without tags would leave only D available.
+
+**Cold start.** Below five distinct observed tagged, judged submissions across both platforms, label scores low confidence. Aggregate counts alone cannot establish the number of dated attempts. Keep the student's observed stats visible and use the starter topic order implementation, math, sorting, then the remaining topics by ID. For example, an unrated CF newcomer with a confirmed empty history starts at rating 800 with this order. A missing CF handle permits topic guidance only.
+
+## Topic reviews
+
+Reconstruct each topic's schedule from observed events ordered by UTC day. Group multiple submissions into one daily outcome. Any tagged acceptance wins that day, otherwise a judged CF failure marks a failed practice day. Missing LC activity supplies no event. Ignore future events.
+
+- The first successful practice day schedules review one day later. A success on or after the due day advances the interval through 1, 3, 7 and 14 days, capped at 14. Count at most one advance per day and anchor the next due day to the actual success date.
+- A success before the due day leaves the due date in place. A failure-only day resets the progression and makes the topic due the following day. The next success after a reset starts again at the one-day interval. With no further attempt, the topic stays due.
+- An unobserved topic has no due date. Viewing a plan, receiving a digest or missing a day does not advance the interval. For example, successes on Dec 1, 2 and 5 yield due dates Dec 2, 5 and 12. Failure alone on Dec 8 moves the due date to Dec 9.
+
+## Selecting the daily practice plan
+
+1. Require a fresh, complete CF accepted-key set and a usable catalog. Page `user.status` newest first until a short page, or until reaching a previously verified complete history at a known submission ID. Merge by submission ID and periodically rebuild from page one to catch rejudges. Preserve all accepted keys, including problems with no mapped tags. A partial first sync returns progress only. Exclude all accepted catalog keys before ranking.
+2. Use regular rated catalog entries identified by contest ID and index, with a problem link and at least one mapped topic. Use CF user rating when available, otherwise the median rating of known rated accepted problems, otherwise 800. Start within ±200 rating points and widen once to ±400 only if fewer than three eligible selections fit.
+3. Rank due topics first, oldest due date first, then by descending weakness (null last), then ascending topic ID. For cold starts retain due priority and use the starter order for the remaining ties. Visit topics in rounds, taking one eligible problem per topic per round until five items or exhaustion. Within a topic prefer the smallest absolute rating difference, then lower rating, numeric contest ID and ordinal index. On widening keep existing picks and fill remaining slots with the same rules.
+4. The topic that selects a multi-tag problem becomes its primary practice topic. Enforce the two-item limit per assigned topic and a global set of selected keys across rounds and rating bands. Stop with three to five items when available. If fewer than three survive, return the actual count with `short` and the limiting condition. With missing prerequisites return `progressOnly` and explain which source is needed.
+5. Give each item one sentence grounded in the input, for example “DP is due today after seven days, and this 1400-rated problem matches your rating.” For cold starts identify it as starter practice. Use UTC plan day, fixed snapshots and explicit sort keys with ordinal string comparisons so adapter order and randomness cannot change a plan.
+
+## Fetching, caching and failures
+
+| Cache entry | Key | Fresh TTL | On expiry |
+| --- | --- | --- | --- |
+| Public user snapshot | Platform, normalized handle, schema version | 15 minutes | Refresh changed history. Show last good progress for up to 24 hours with age and a stale issue. |
+| CF problem catalog | Standard problemset, language, schema version | 24 hours | Refresh once for all handles. A labeled cached catalog up to seven days old can still supply candidates. |
+| LC problem topics | Question slug, schema version | Seven days | Refresh when a recent solve needs topic attribution. A lookup failure leaves the solve untagged. |
+
+Use shared disposable object storage for cached snapshots and coordination across Vercel instances. All work can be rebuilt from public data. Coalesce same-key refreshes and publish completed snapshots atomically. Keep partially fetched history separate from the last complete snapshot. An expired solve history can show progress but cannot establish current recommendation eligibility.
+
+Route every CF request, including catalog, pagination and retries, through one shared outbound gate. A conditional object write acquires an exclusive, expiring lease before a fetch. Hold it until at least two seconds after completion. Bound the operation with a 10-second fetch deadline and give the lease sufficient crash-recovery margin beyond that deadline and cooldown. Check ownership and remaining lease time immediately before sending. When the coordinator is unavailable, serve cached progress. The CLI calls the same route, so scheduled and interactive requests share the gate. Limit work per invocation, checkpoint pagination and resume on a later analysis if the route budget runs out.
+
+Read CF failure envelopes and LC GraphQL field errors even on HTTP 200. Mark an explicit unknown handle as an input issue. Use `privateProfile` only with an explicit visibility signal, otherwise mark missing data `hiddenOrMissing`. An empty recent LC list alone cannot establish privacy. Apply a 10-second timeout to upstream requests. On throttling honor Retry-After when present, otherwise defer the next refresh with bounded exponential backoff (starting at two seconds, capped at one minute); never bypass the CF gate. Keep the unaffected platform usable. Redact tokens and chat IDs from job logs. Report an ambiguous Telegram send as unconfirmed to avoid blindly sending a duplicate.
+
+## Clock and test boundary
+
+Adapters own I/O, parsing, cache expiry, retry timers and rate limiting. The route captures `asOf` once and derives the UTC plan day from it. Pass that instant, source snapshots and policy constants into the core. Normalize timestamps to UTC and exclude events later than the cutoff. Count aggregates reflect their snapshot vintage. The core reads no environment, clock, cache or network. Feed fixed snapshots and dates to Vitest for every core function, including UTC midnight, multi-tag aliases, missing terms, empty histories, failure resets, the 14-day cap, overlapping candidates, exact rating boundaries and a shuffled catalog producing the same plan.
