@@ -6,17 +6,21 @@ These decisions apply to the three-week pilot. The [architecture](ARCHITECTURE.m
 
 **Context.** Students provide public handles, and the pilot has one configured Telegram chat per scheduled job.
 
-**Decision.** Keep handles in browser localStorage and digest configuration in the job environment or Actions secrets. Use disposable shared object storage for public snapshots, the catalog and the Codeforces request lease. Reconstruct plans and review dates without a database.
+**Decision.** Keep handles in browser localStorage and digest configuration in the job environment or Actions secrets. Cache public source data in a module-level Map and limit Codeforces requests within each process. Reconstruct plans and review dates without a database.
 
-**Consequences.** Clearing browser storage requires re-entering the handles. Cache loss costs upstream reads and can temporarily limit recommendations while a full history rebuilds. Cross-device preferences and an authoritative record of delivered plans are outside v1.
+**Consequences.** Clearing browser storage requires re-entering the handles. A cold process fetches fresh data, including the full Codeforces history in one request. Cross-device preferences and an authoritative record of delivered plans are outside v1.
 
-## ADR 02 · Share one analysis route on Vercel
+**Alternatives considered.** Rejected shared object storage for v1 because cold fetches cost less pilot effort than provisioning another service.
+
+## ADR 02 · Share analysis between the web route and daily CLI
 
 **Context.** Interactive and scheduled runs need consistent recommendations and compete for the same Codeforces request allowance.
 
-**Decision.** Host the Next.js App Router UI and `POST /api/analyze` on Vercel. Both callers use the route. Keep source access in adapters and pass data and time into pure TypeScript functions.
+**Decision.** Host the Next.js App Router UI and `POST /api/analyze` on Vercel. The route and daily CLI each call one shared `analyze` function locally. Keep source access in adapters and pass data and time into pure TypeScript functions.
 
-**Consequences.** A scoring change reaches both surfaces together. Concurrent instances need shared cache coordination. Long history imports must checkpoint before the route deadline.
+**Consequences.** A scoring change reaches both surfaces together. Separate Vercel instances have independent caches and request limiters. Overlapping requests can trigger upstream throttling, an accepted pilot trade-off.
+
+**Alternatives considered.** Rejected the shared-storage request lease for v1 because coordinating lease expiry and recovery adds complexity for a low-traffic pilot.
 
 ## ADR 03 · Base recommendations on Codeforces
 
@@ -30,9 +34,11 @@ These decisions apply to the three-week pilot. The [architecture](ARCHITECTURE.m
 
 **Context.** The pilot needs one scheduled send per configured chat and a record of whether Telegram accepted it.
 
-**Decision.** Run a daily UTC cron workflow with overlapping runs for the same configuration serialized. Its CLI requests analysis from Vercel, formats the available result and calls Telegram through the notifier. Keep the bot token and chat ID in Actions secrets.
+**Decision.** Run a daily UTC cron workflow with overlapping runs for the same configuration serialized. The workflow runs `scripts/daily-digest.ts`, which imports `src/lib/sources` and `src/lib/core` directly, calls the shared `analyze` function, formats the available result and calls Telegram through the notifier. Keep the bot token and chat ID in Actions secrets.
 
 **Consequences.** The workflow's result supplies delivery evidence. A delayed job uses the actual analysis day. A failed or unconfirmed send is visible in the run log, and manual reruns can duplicate a previously delivered message.
+
+**Alternatives considered.** Rejected routing the job through Vercel and its shared storage for v1 because local analysis avoids an extra deployment dependency.
 
 ## ADR 05 · Schedule reviews at topic level
 

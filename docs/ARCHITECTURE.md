@@ -1,26 +1,29 @@
 # PrepPulse v1 architecture
 
-A student enters either public handle and sees available topic progress. With a complete Codeforces solve history, PrepPulse can also suggest three to five unsolved problems. The web view and daily digest use the same analysis route and planning rules. [Pilot scope](PROBLEM.md) · [Source fields and failure examples](DATA_SOURCES.md)
+A student enters either public handle and sees available topic progress. With a complete Codeforces solve history, PrepPulse can also suggest three to five unsolved problems. The web view and daily digest use the same `analyze` function and planning rules. [Pilot scope](PROBLEM.md) · [Source fields and failure examples](DATA_SOURCES.md)
 
 ## Components and request flow
 
 ```mermaid
 flowchart LR
   ui["Next.js UI · handles in localStorage"] -->|handles| route["POST /api/analyze · Vercel"]
-  job["GitHub Actions daily job"] -->|configured handles| route
-  route --> cache["Source adapters and snapshot cache"]
-  cache --> gate["Shared Codeforces request limiter"]
+  job["GitHub Actions · scripts/daily-digest.ts"] -->|local call| analyze["analyze · runs in each caller's process"]
+  route -->|local call| analyze
+  analyze --> sources["Source adapters · in-process Map cache"]
+  sources --> gate["In-process Codeforces limiter"]
   gate --> cf["Codeforces official API"]
-  cache --> lc["LeetCode public GraphQL"]
-  cache -->|typed snapshots| core["Pure core · normalize, score, schedule, select"]
-  core -->|plan and source status| route
+  sources --> lc["LeetCode public GraphQL"]
+  sources -->|typed snapshots| analyze
+  analyze --> core["Pure core · normalize, score, schedule, select"]
+  core -->|plan| analyze
+  analyze -->|result| route
+  analyze -->|result| job
   route -->|JSON| ui
-  route -->|JSON| job
   job --> notify["Telegram notifier"]
   notify --> chat["Configured Telegram chat"]
 ```
 
-The App Router handler validates and trims handle strings, requires at least one handle, captures one analysis instant and requests the two sources independently. It returns a plan and per-source status, including when only progress is available. Malformed input gets HTTP 400. The UI stores handles locally and renders source age alongside partial results. The daily CLI passes `CF_HANDLE` and/or `LC_HANDLE` from the environment to the deployed route. Only the notifier reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. It sends one summary with links and reasons, or an explicit availability summary, and records Telegram acceptance or failure in the job result.
+The App Router handler validates and trims handle strings, requires at least one handle and calls `analyze` with one analysis instant. The function requests the two sources independently. It returns a plan and per-source status, including when only progress is available. Malformed input gets HTTP 400. The UI stores handles locally and renders source age alongside partial results. In GitHub Actions, `scripts/daily-digest.ts` imports `src/lib/sources` and `src/lib/core` directly and calls the same `analyze` function locally with the configured `CF_HANDLE` and/or `LC_HANDLE` and one analysis instant. Only the notifier reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`. It sends one summary with links and reasons, or an explicit availability summary, and records Telegram acceptance or failure in the job result.
 
 ## Contracts
 
@@ -119,7 +122,7 @@ Reconstruct each topic's schedule from observed events ordered by UTC day. Group
 
 ## Selecting the daily practice plan
 
-1. Require a fresh, complete CF accepted-key set and a usable catalog. Page `user.status` newest first until a short page, or until reaching a previously verified complete history at a known submission ID. Merge by submission ID and periodically rebuild from page one to catch rejudges. Preserve all accepted keys, including problems with no mapped tags. A partial first sync returns progress only. Exclude all accepted catalog keys before ranking.
+1. Require a fresh, complete CF accepted-key set and a usable catalog. On refresh, fetch the full history with a single `user.status?handle=<handle>` request, omitting `from` and `count`. Preserve all accepted keys, including problems with no mapped tags. A partial first sync returns progress only. Exclude all accepted catalog keys before ranking.
 2. Use regular rated catalog entries identified by contest ID and index, with a problem link and at least one mapped topic. Use CF user rating when available, otherwise the median rating of known rated accepted problems, otherwise 800. Start within ±200 rating points and widen once to ±400 only if fewer than three eligible selections fit.
 3. Rank due topics first, oldest due date first, then by descending weakness (null last), then ascending topic ID. For cold starts retain due priority and use the starter order for the remaining ties. Visit topics in rounds, taking one eligible problem per topic per round until five items or exhaustion. Within a topic prefer the smallest absolute rating difference, then lower rating, numeric contest ID and ordinal index. On widening keep existing picks and fill remaining slots with the same rules.
 4. The topic that selects a multi-tag problem becomes its primary practice topic. Enforce the two-item limit per assigned topic and a global set of selected keys across rounds and rating bands. Stop with three to five items when available. If fewer than three survive, return the actual count with `short` and the limiting condition. With missing prerequisites return `progressOnly` and explain which source is needed.
@@ -129,16 +132,16 @@ Reconstruct each topic's schedule from observed events ordered by UTC day. Group
 
 | Cache entry | Key | Fresh TTL | On expiry |
 | --- | --- | --- | --- |
-| Public user snapshot | Platform, normalized handle, schema version | 15 minutes | Refresh changed history. Show last good progress for up to 24 hours with age and a stale issue. |
+| Public user snapshot | Platform, normalized handle, schema version | 15 minutes | Refresh the user snapshot. Show last good progress for up to 24 hours with age and a stale issue. |
 | CF problem catalog | Standard problemset, language, schema version | 24 hours | Refresh once for all handles. A labeled cached catalog up to seven days old can still supply candidates. |
 | LC problem topics | Question slug, schema version | Seven days | Refresh when a recent solve needs topic attribution. A lookup failure leaves the solve untagged. |
 
-Use shared disposable object storage for cached snapshots and coordination across Vercel instances. All work can be rebuilt from public data. Coalesce same-key refreshes and publish completed snapshots atomically. Keep partially fetched history separate from the last complete snapshot. An expired solve history can show progress but cannot establish current recommendation eligibility.
+Use a module-level `Map` in `src/lib/sources` for the entries above. Coalesce concurrent refreshes for the same key within the process. Replace a complete CF history snapshot only after the full response has been received and validated. Stale or incomplete history can show progress but cannot establish recommendation eligibility.
 
-Route every CF request, including catalog, pagination and retries, through one shared outbound gate. A conditional object write acquires an exclusive, expiring lease before a fetch. Hold it until at least two seconds after completion. Bound the operation with a 10-second fetch deadline and give the lease sufficient crash-recovery margin beyond that deadline and cooldown. Check ownership and remaining lease time immediately before sending. When the coordinator is unavailable, serve cached progress. The CLI calls the same route, so scheduled and interactive requests share the gate. Limit work per invocation, checkpoint pagination and resume on a later analysis if the route budget runs out.
+Queue every CF request, including retries, through one in-process limiter in `src/lib/sources`. Serialize fetches and space their start times at least two seconds apart. Each Vercel instance has its own cache and limiter, and each Actions run starts with its own empty cache. Concurrent processes may duplicate a fetch or hit the upstream limit despite local spacing. This trade-off is acceptable for pilot traffic.
 
 Read CF failure envelopes and LC GraphQL field errors even on HTTP 200. Mark an explicit unknown handle as an input issue. Use `privateProfile` only with an explicit visibility signal, otherwise mark missing data `hiddenOrMissing`. An empty recent LC list alone cannot establish privacy. Apply a 10-second timeout to upstream requests. On throttling honor Retry-After when present, otherwise defer the next refresh with bounded exponential backoff (starting at two seconds, capped at one minute); never bypass the CF gate. Keep the unaffected platform usable. Redact tokens and chat IDs from job logs. Report an ambiguous Telegram send as unconfirmed to avoid blindly sending a duplicate.
 
 ## Clock and test boundary
 
-Adapters own I/O, parsing, cache expiry, retry timers and rate limiting. The route captures `asOf` once and derives the UTC plan day from it. Pass that instant, source snapshots and policy constants into the core. Normalize timestamps to UTC and exclude events later than the cutoff. Count aggregates reflect their snapshot vintage. The core reads no environment, clock, cache or network. Feed fixed snapshots and dates to Vitest for every core function, including UTC midnight, multi-tag aliases, missing terms, empty histories, failure resets, the 14-day cap, overlapping candidates, exact rating boundaries and a shuffled catalog producing the same plan.
+Adapters own I/O, parsing, cache expiry, retry timers and rate limiting. Each caller captures `asOf` once and the shared analysis function derives the UTC plan day from it. Pass that instant, source snapshots and policy constants into the core. Normalize timestamps to UTC and exclude events later than the cutoff. Count aggregates reflect their snapshot vintage. The core reads no environment, clock, cache or network. Feed fixed snapshots and dates to Vitest for every core function, including UTC midnight, multi-tag aliases, missing terms, empty histories, failure resets, the 14-day cap, overlapping candidates, exact rating boundaries and a shuffled catalog producing the same plan.
