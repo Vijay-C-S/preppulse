@@ -323,6 +323,94 @@ Commit as "docs: task breakdown and issues" and push.
 
 **Learning** Issues that carry acceptance criteria turn each future Codex session into a self-contained, checkable task.
 
+## Entry 07
+
+**Date** 2026-12-02
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, low.
+
+**Why this choice** B1 specified the stack, files to preserve and verification commands, so low effort fit the scaffold.
+
+### Exact prompt
+
+```text
+Read AGENTS.md and docs/TASKS.md (task B1, issue #2).
+
+Create a branch "b1-scaffold". Scaffold the Next.js app in this existing folder: App Router, strict TypeScript,
+Tailwind, ESLint, Vitest. Do not overwrite or delete README.md, AGENTS.md, docs/, evidence/ or scripts/explore-apis.ts
+(if create-next-app refuses a non-empty folder, scaffold in a temp folder and move the files in).
+
+- npm scripts: dev, build, start, lint, test (vitest run), typecheck (tsc --noEmit).
+- Create the AGENTS.md folder layout with minimal placeholder files: src/lib/sources, src/lib/core, src/lib/notify,
+  tests/ (a mirror of the src/lib structure), and keep scripts/.
+- One smoke test in tests/ so `npm test` passes.
+- .env.example with placeholders: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, CF_HANDLE, LC_HANDLE.
+- Simple starter home page titled "PrepPulse" with the one-line pitch from README.md.
+- Update the README "Run locally" section with the real commands.
+
+Run npm run lint, npx tsc --noEmit, npm test and npm run build. All must pass.
+Commit as "feat: scaffold Next.js app (B1)", push the branch, and open a PR with gh titled
+"B1: Scaffold Next.js" whose body summarises the change and ends with "Closes #2".
+```
+
+**What Codex did** Set up the Next.js App Router with strict TypeScript, Tailwind, ESLint and Vitest. Added the PrepPulse starter page, a smoke test, library and test placeholders, and an environment example. Updated the local run instructions and verified lint, typecheck, tests and build.
+
+**What I accepted/changed** Accepted the scaffold through PR #25 after the requested checks passed.
+
+**Result** B1 [issue #2](https://github.com/Vijay-C-S/preppulse/issues/2), [PR #25](https://github.com/Vijay-C-S/preppulse/pull/25), scaffold commit [05b5609](https://github.com/Vijay-C-S/preppulse/commit/05b5609) and merge commit [5632820](https://github.com/Vijay-C-S/preppulse/commit/5632820).
+
+![Entry 07 scaffold screenshot](screenshots/07-scaffold.png)
+
+**Learning** A smoke test and a production build give later tasks a working baseline for the starter app.
+
+## Entry 08
+
+**Date** 2026-12-03
+
+**Stage** Automate
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, low for both prompts.
+
+**Why this choice** A1 specified the workflow steps and the follow-up gave a concrete failure-and-recovery check, so low effort fit both tasks.
+
+### Exact prompt
+
+```text
+Task A1 from docs/TASKS.md (issue #21). Read AGENTS.md first.
+
+Create a branch a1-ci and add .github/workflows/ci.yml:
+- Triggers: pull_request, and push to main.
+- One job on ubuntu-latest, Node 22 (matches "engines" in package.json), npm cache via actions/setup-node.
+- Steps: npm ci, npm run lint, npx tsc --noEmit, npm test, npm run build.
+- Add concurrency so a new push cancels the older run on the same branch.
+- Add a CI status badge at the top of README.md.
+
+Run lint, typecheck and tests locally before committing. Commit with a
+conventional message, push, and open a PR titled "A1: Add CI workflow"
+whose body includes "Closes #21". Do not change anything else.
+```
+
+```text
+On branch a1-ci, push a temporary commit that adds a deliberately failing
+Vitest test (tests/ci-failure.test.ts). Wait for the CI run, confirm the job
+fails, then push a commit that removes the test so CI is green again.
+Report both run URLs.
+```
+
+**What Codex did** Added Node 22 CI with npm caching, concurrency cancellation and a README badge. Verified lint, typecheck and tests locally, then opened PR #26. Pushed a temporary failing Vitest test, confirmed GitHub Actions failed at the test step, then removed the test and confirmed the full job passed.
+
+**What I accepted/changed** Requested a deliberate failure to verify that the workflow reported a failing test before merging. The follow-up commit removed the temporary test.
+
+**Result** A1 [issue #21](https://github.com/Vijay-C-S/preppulse/issues/21), [PR #26](https://github.com/Vijay-C-S/preppulse/pull/26) and merge commit [1108471](https://github.com/Vijay-C-S/preppulse/commit/1108471). Commit [5e7116a](https://github.com/Vijay-C-S/preppulse/commit/5e7116a) produced a [failed CI run](https://github.com/Vijay-C-S/preppulse/actions/runs/47069044276) (red). Commit [4b4023e](https://github.com/Vijay-C-S/preppulse/commit/4b4023e) removed the test and produced a [passing CI run](https://github.com/Vijay-C-S/preppulse/actions/runs/47069314655) (green).
+
+![Entry 08 failed CI screenshot](screenshots/08-ci-fail.png)
+
+![Entry 08 passing CI screenshot](screenshots/08-ci.png)
+
+**Learning** A deliberate assertion failure confirms that a test failure propagates to the job status. The recovery run verifies that the full workflow passes after cleanup.
+
 ## Entry template
 
 - Date:
