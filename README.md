@@ -1,5 +1,7 @@
 ﻿# PrepPulse
 
+[![CI](https://github.com/Vijay-C-S/preppulse/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Vijay-C-S/preppulse/actions/workflows/ci.yml)
+
 A coding-practice coach that turns your Codeforces and LeetCode progress into a daily plan for what to solve next.
 
 ## Problem
