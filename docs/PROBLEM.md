@@ -6,7 +6,7 @@ Students preparing for placements often choose a problem by browsing a list unti
 
 ## Personas
 
-These are working hypotheses to check in interviews.
+These are working hypotheses to check in pilot exit chats.
 
 | Student | Current workflow | Specific pain | What better looks like |
 | --- | --- | --- | --- |
@@ -14,9 +14,9 @@ These are working hypotheses to check in interviews.
 | Final-year placement candidate | Rotates between a company practice sheet, LeetCode and Codeforces, marking finished questions in a spreadsheet. | A mock interview exposes a DP gap. With interviews approaching, checking two histories to decide what to revisit eats into evening practice time. | Opens Telegram after class, sees which topic is due and spends the session practising it. |
 | Competitive programming (CP) enthusiast | Enters Codeforces rounds, then upsolves by tackling missed contest problems afterwards. | Recent rounds dominate the queue. A graph problem left unfinished several rounds ago disappears behind newer problems. | Gets a reminder to revisit graphs between contests and can see why the topic was picked. |
 
-## Interview questions
+## Pilot exit chat questions
 
-Interview 3–5 students across the three personas. Ask for recent examples and get permission before recording an anonymised quote.
+Use these questions in exit chats with 3–5 students across the three personas after the seven-day pilot. Ask for recent examples and get permission before recording an anonymised quote.
 
 1. Walk me through your last practice session. How did you choose the first problem?
 2. Looking back over the past week, which topics took up most of your practice time, and why?
@@ -25,12 +25,26 @@ Interview 3–5 students across the three personas. Ask for recent examples and 
 5. How do you use your submission history, if at all, when deciding what to revisit?
 6. Think of a problem you got stuck on. How did you remember to try it again, and when did you return to it?
 7. What happened the last time you tried following a practice sheet, schedule or reminder for a week?
-8. Would you use a daily Telegram plan for the next week? What would make you open it or skip it on a typical day?
+8. Think back to a day you opened or skipped the Telegram plan. What made you decide, and what did you practise that day?
 
-## Interview findings
+## Public discussion evidence
 
-| Person (anonymised) | Year | Platforms used | Biggest pain | Would use a daily Telegram plan? (Y/N) | Quote |
-| --- | --- | --- | --- | --- | --- |
+Each post is mapped to the persona whose practice habits it most closely resembles.
+
+| Source | Date | Persona | Pain | Short quote |
+| --- | --- | --- | --- | --- |
+| [r/developersIndia](https://www.reddit.com/r/developersIndia/comments/1eokapa) | 2024-08-10 | Second-year beginner | On returning to a solved sheet problem, struggles to recall how to start. | “if I go back to any problem I have previously solved, I rarely remember how to attempt it.” |
+| [r/leetcode](https://www.reddit.com/r/leetcode/comments/1tdwhkw/how_to_study_for_leetcode/) | 2026-05-15 | Second-year beginner | Switched from Blind 75 to topic-by-topic practice because the jumps between problems made solutions feel like copying. | “every other question was so different from the one before and I felt like i was just hard copying algorithms.” |
+| [r/leetcode](https://www.reddit.com/r/leetcode/comments/1qvhvym/revision_advice/) | 2026-02-04 | Final-year placement candidate | Puts off revision despite worrying about forgetting. | “I feel if I don't revise, I'm gonna forget, and I procrastinate revising.” |
+| [r/leetcode](https://www.reddit.com/r/leetcode/comments/1sk4yq4/forgot_what_i_did_almost_6_months_back/) | 2026-04-13 | Final-year placement candidate | Daily practice lapsed after an unsuccessful interview. On returning, had to look up solutions from a personal sheet. | “did it every single day (at least 1 question) till November and then eventually stopped.” |
+| [r/developersIndia](https://www.reddit.com/r/developersIndia/comments/1vhfdso/is_it_still_possible_to_get_placed_if_im_starting/) | 2026-08-06 | Final-year placement candidate | With placements approaching, is unsure whether to keep following a general sheet. | “Should I keep grinding the A2Z sheet or switch to company-specific preparation?” |
+| [r/leetcode](https://www.reddit.com/r/leetcode/comments/1f1rg1b) | 2024-08-26 | Competitive programming (CP) enthusiast | Practises on both Codeforces and LeetCode and keeps a separate spreadsheet. | “i maintain a spreadsheet of sorts” |
+| [r/codeforces](https://www.reddit.com/r/codeforces/comments/1rpm30m/how_to_train_for_the_next_ecpc/) | 2026-03-10 | Competitive programming (CP) enthusiast | After a long break, struggles to find an approach to problems on a contest practice sheet. | “I can't think about any solution for most of problems.” |
+| [r/codeforces](https://www.reddit.com/r/codeforces/comments/1u9wnn0/icpc_prelims_and_regionals_sources_and_strategy/) | 2026-06-19 | Competitive programming (CP) enthusiast | Has five months before a contest and needs to choose which topics to cover. | “Can anyone recommend any source or topics to cover in these 5 months” |
+
+### What the evidence says
+
+This is secondary research from public posts. We conducted no interviews. Students describe difficulty choosing what to practise, putting off revision and forgetting how to solve problems they had finished. One student kept a spreadsheet while using both platforms, but whether separate histories caused missed reviews remains unclear. The posts also leave open whether newer contests displace older problems or students would follow Telegram reminders. An unexpected cost surfaced when a placement candidate said interview preparation had come at the expense of their grades. The seven-day pilot is the primary validation of whether students follow the daily plan and revisit neglected topics.
 
 ## Success metrics for v1
 
@@ -48,7 +62,7 @@ One developer can ship the following MUST-haves in three weekly increments.
 
 | Week | MUST-have | Done when |
 | --- | --- | --- |
-| 1 | Accept public handles, remember them in browser localStorage and fetch available topic activity. Cache responses and limit Codeforces requests to one per second. | A student with either handle can view available progress and see a clear status for missing, private or rate-limited data. |
+| 1 | Accept public handles, remember them in browser localStorage and fetch available topic activity. Cache responses and limit Codeforces traffic to one request every two seconds. | A student with either handle can view available progress and see a clear status for missing, private or rate-limited data. |
 | 2 | Map overlapping topic names, rank topics using observed struggle and time since practice, and schedule spaced reviews. Select 3–5 Codeforces problems in weak topics with ratings near the student's level, excluding problems they have already solved. | The daily plan shows a link and a one-line reason for each recommended problem. Scoring and scheduling have tests with fixed dates. |
 | 3 | Deliver the plan through a scheduled GitHub Actions job using configured handles and Telegram secrets. Deploy the web view to Vercel. | One configured chat receives the daily digest with links to the recommended problems. The job records delivery success or failure so the developer can check the pilot. |
 
