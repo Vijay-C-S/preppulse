@@ -411,6 +411,155 @@ Report both run URLs.
 
 **Learning** A deliberate assertion failure confirms that a test failure propagates to the job status. The recovery run verifies that the full workflow passes after cleanup.
 
+## Entry 09
+
+**Date** 2026-12-04
+
+**Stage** Build
+
+**Surface, model, effort** Codex VS Code extension, GPT 6.2 Sol, medium.
+
+**Why this choice** The contract was specified in the architecture. Medium effort fit the work of checking that exported types and discriminated unions matched it.
+
+### Exact prompt
+
+```text
+Task B2 from docs/TASKS.md (issue #3). Read AGENTS.md first.
+
+Create a branch b2-contracts and add src/lib/types.ts:
+- Export every type from the "Contracts" section of docs/ARCHITECTURE.md exactly as declared
+  (Platform, Topic, SourceIssue, SourceResult<T>, Submission, TopicStat, WeaknessScore,
+  CandidateProblem, PlanItem, PracticePlan).
+- Also export a TOPICS readonly array of all 14 topics, and derive Topic from it so the
+  list and the type cannot drift.
+- Add the payload types described in the paragraph under that code block:
+  a CF history payload (complete flag, submissions, accepted problem keys),
+  an LC profile payload (aggregate topic counts kept separate from recent submissions),
+  and a CF catalog payload (CandidateProblem list). Use optional fields only where the
+  doc says a missing field means unknown.
+- Add short TSDoc comments for the Day vs At date conventions only.
+
+Add tests/types.test.ts using Vitest expectTypeOf/assertType to check that TOPICS has
+14 entries, that each SourceResult variant narrows correctly on status, and that an
+"unavailable" result has data: null. No runtime logic beyond TOPICS.
+
+Run npm run lint, npx tsc --noEmit and npm test. Commit with a conventional message,
+push, and open a PR titled "B2: Define analysis contracts" whose body includes
+"Closes #3". Do not change anything else.
+```
+
+**What Codex did** Defined the analysis contracts, derived the Topic type from the 14-entry TOPICS array, and added Vitest type checks for the SourceResult variants.
+
+**What I accepted/changed** Merged the contract definitions and type checks through PR #27.
+
+**Result** [PR #27](https://github.com/Vijay-C-S/preppulse/pull/27) and commit [4cadf11](https://github.com/Vijay-C-S/preppulse/commit/4cadf11).
+
+![Entry 09 analysis contracts screenshot](screenshots/09-contracts.png)
+
+**Learning** Deriving the union from TOPICS gives the type and the runtime list one definition.
+
+## Entry 10
+
+**Date** 2026-12-04
+
+**Stage** Understand
+
+**Surface, model, effort** Codex CLI with `--search`, GPT 6.2 Astra, medium.
+
+**Why this choice** Search supported direct source verification. Medium effort fit mapping the public discussions to the three personas and checking that each claim had evidence.
+
+### Exact prompt
+
+```text
+Read AGENTS.md and docs/PROBLEM.md first. Create a branch u1-public-research.
+
+Replace interviews with public discussion research. Use web search to find 8–12 real,
+public posts or comments (Reddit r/leetcode, r/csMajors, r/codeforces, r/developersIndia,
+Codeforces blog comments, Quora, LeetCode Discuss) from 2024 or later, where students describe:
+- choosing what to practise or which topic to revisit
+- avoiding or forgetting weak topics
+- losing track across LeetCode and Codeforces
+- trying and abandoning sheets, schedules or reminders
+
+Rules:
+- Use only posts you actually opened or saw in search results. Never invent or merge quotes.
+  If you cannot verify a source, drop it.
+- Keep each quote under 25 words, verbatim, with a direct link. Do not include usernames.
+- Map each finding to one of the three personas in PROBLEM.md.
+
+In docs/PROBLEM.md:
+1. Rename "Interview findings" to "Public discussion evidence" and replace its table with
+   columns: Source (linked platform/forum) | Date | Persona | Pain | Short quote.
+2. Add a "What the evidence says" paragraph: which hypotheses were supported, which were not,
+   and any pain we had not anticipated. Say plainly that this is secondary research from public
+   posts, not interviews, and that the 7-day pilot is the primary validation.
+3. Change "Interview questions" to say the questions will be used in pilot exit chats.
+4. Fix the Codeforces limit in the v1 scope table to one request every two seconds (matches AGENTS.md).
+
+Change nothing else. Run npm run lint, npx tsc --noEmit and npm test. Commit with a
+conventional message, push, and open a PR titled "docs: public discussion research".
+```
+
+```text
+Review fixes for PR #28, same branch u1-public-research:
+1. The "What the evidence says" paragraph mentions a placement candidate saying interview
+   prep came at the expense of their grades, but no table row supports it. Add that source
+   as a row with its link and a verbatim quote, or remove the sentence.
+2. Remap the r/leetcode 1f1rg1b spreadsheet row to "Final-year placement candidate" (that
+   persona's workflow already includes a spreadsheet across platforms) unless the post
+   shows the author is mainly a contest participant.
+3. All sources are Reddit. Add 2 sources from Codeforces blog comments, LeetCode Discuss
+   or Quora that fit the same rules (2024+, opened or seen in search results, verbatim quote under 25
+   words, direct link, no usernames). If you cannot verify any, say so in the PR comment
+   instead of adding weaker ones.
+Update the paragraph to match. Change nothing else. Commit, push, and comment on PR #28
+listing what changed.
+```
+
+**What Codex did** Added secondary research from public discussions to the problem brief, mapped findings to personas, and revised the synthesis and persona mapping after PR review.
+
+**What I accepted/changed** Requested tighter support for the synthesis and a correction to the spreadsheet persona mapping. The seven-day pilot and its exit chats will provide primary research.
+
+**Result** [PR #28](https://github.com/Vijay-C-S/preppulse/pull/28) and commits [39171dd](https://github.com/Vijay-C-S/preppulse/commit/39171dd) and [f156286](https://github.com/Vijay-C-S/preppulse/commit/f156286).
+
+![Entry 10 public discussion research screenshot](screenshots/10-research.png)
+
+**Learning** Public discussions can surface hypotheses for the pilot. Each synthesis claim needs a traceable source.
+
+## Entry 11
+
+**Date** 2026-12-05
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, high.
+
+**Why this choice** High effort fit the concurrency and timing correctness requirements. The cache must coalesce simultaneous refreshes, and the queue must serialize requests and retries while enforcing start spacing and shared cooldowns.
+
+### Exact prompt
+
+```text
+Implement issue #4 (B3: source cache and Codeforces limiter). Create branch b3-cache-limiter from main.
+
+Follow AGENTS.md and docs/ARCHITECTURE.md (cache table and the limiter/throttling paragraphs).
+
+1. src/lib/sources/cache.ts: an in-process Map cache with a TTL for each entry and an injected clock (now: () => number). Concurrent misses for the same key share one in-flight refresh, and a failed refresh is never cached. When an entry has expired, the caller can still get the last good value along with its age (needed for the 7-day catalog rule and the "retain last snapshot" rule in DATA_SOURCES.md). Export the TTL constants from the architecture table as named values.
+2. src/lib/sources/codeforces-limiter.ts: one module-level queue that runs Codeforces requests one at a time, with each start at least 2000 ms after the previous start. Retries go back through the same queue. On throttling, honor Retry-After when present; otherwise use exponential backoff starting at 2 s and capped at 60 s. Inject the clock/sleep so tests use fake time. Do not make any real network calls in this task.
+3. tests/sources/: Vitest tests with vi.useFakeTimers covering TTL expiry, coalesced misses, failures not being cached, stale-value age, start spacing under 3+ concurrent calls, retry spacing, Retry-After, and the backoff cap.
+
+Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push, and open a PR titled "B3: Source cache and Codeforces limiter" with "Closes #4" and a one-paragraph summary.
+```
+
+**What Codex did** Added a TTL cache that retains the last successful value and its age, plus a shared Codeforces queue that honors Retry-After and caps fallback backoff at 60 seconds. Fake-time tests covered cache expiry, concurrency, and throttling.
+
+**What I accepted/changed** The PR includes a default of two retries per request. Lint, type checking, all 22 tests, and CI passed.
+
+**Result** [PR #29](https://github.com/Vijay-C-S/preppulse/pull/29) and commit [1c913bb](https://github.com/Vijay-C-S/preppulse/commit/1c913bb).
+
+![Entry 11 source cache and limiter screenshot](screenshots/11-cache-limiter.png)
+
+**Learning** Fake time makes it possible to verify the order and timing of concurrent requests and retries without hitting the API.
+
 ## Entry template
 
 - Date:
