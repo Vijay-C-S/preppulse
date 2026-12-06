@@ -1,8 +1,9 @@
-import type { CfHistoryPayload, SourceIssue, SourceResult, Submission, Topic } from "../types";
-import { sourceCache, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "./cache";
+import type { CandidateProblem, CfCatalogPayload, CfHistoryPayload, SourceIssue, SourceResult, Submission, Topic } from "../types";
+import { CF_CATALOG_MAX_AGE_MS, CF_CATALOG_TTL_MS, sourceCache, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "./cache";
 import { CodeforcesThrottleError, scheduleCodeforcesRequest } from "./codeforces-limiter";
 
 const TIMEOUT_MS = 10_000;
+const CATALOG_KEY = "cf:catalog:standard:en:v1";
 
 const topicsByTag = new Map<string, Topic>([
   ["implementation", "implementation"], ["constructive algorithms", "implementation"], ["brute force", "implementation"],
@@ -25,6 +26,8 @@ type CodeforcesUser = { profile: CodeforcesProfile; history: CfHistoryPayload };
 type CodeforcesIssue = SourceIssue & { ageMs?: number };
 type CodeforcesUserResult = SourceResult<CodeforcesUser> & { issues?: CodeforcesIssue[] };
 type Snapshot = { data: CodeforcesUser; fetchedAt: string };
+type CatalogSnapshot = { data: CfCatalogPayload; fetchedAt: string };
+type CatalogResult = SourceResult<CfCatalogPayload> & { issues?: CodeforcesIssue[] };
 
 class RefreshFailure extends Error {
   constructor(
@@ -45,16 +48,22 @@ function isInteger(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value);
 }
 
-async function request(method: "user.info" | "user.status", params: Record<string, string>): Promise<unknown> {
+const requestScopes = {
+  "user.info": "profile",
+  "user.status": "history",
+  "problemset.problems": "catalog",
+} as const;
+
+async function request(method: keyof typeof requestScopes, params: Record<string, string>): Promise<unknown> {
   return scheduleCodeforcesRequest(async () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
-    const scope = method === "user.info" ? "profile" : "history";
+    const scope = requestScopes[method];
 
     try {
       const url = new URL(`https://codeforces.com/api/${method}`);
       url.search = new URLSearchParams(params).toString();
-      const response = await fetch(url, { signal: controller.signal, cache: "no-store" });
+      const response = await fetch(url.toString(), { signal: controller.signal, cache: "no-store" });
       const retryAfter = response.headers.get("Retry-After");
       if (response.status === 429) throw new CodeforcesThrottleError(retryAfter);
 
@@ -62,7 +71,7 @@ async function request(method: "user.info" | "user.status", params: Record<strin
       if (isRecord(body)) {
         if (body.status === "FAILED" && typeof body.comment === "string") {
           if (/call limit exceeded/i.test(body.comment)) throw new CodeforcesThrottleError(retryAfter);
-          if (/\bhandle\b.*\bnot found\b/i.test(body.comment)) {
+          if (scope !== "catalog" && /\bhandle\b.*\bnot found\b/i.test(body.comment)) {
             throw new RefreshFailure({ scope, code: "unknownHandle" });
           }
         }
@@ -204,5 +213,55 @@ export async function fetchCodeforcesUser(handle: string): Promise<CodeforcesUse
       return { status: "partial", data: error.data, fetchedAt: error.fetchedAt, issues };
     }
     return { status: "unavailable", data: null, issues };
+  }
+}
+
+function parseCatalogProblem(value: unknown): CandidateProblem | null | undefined {
+  if (!isRecord(value)) return;
+  const { contestId, index, name, rating, tags } = value;
+  if (!isInteger(contestId) || contestId <= 0 || typeof index !== "string" || !index.trim() ||
+    typeof name !== "string" || !Array.isArray(tags)) return;
+  const topics = parseTopics(value);
+  if (!topics) return;
+  // A valid but unrated row still counts when checking whether the response is malformed.
+  if (!isInteger(rating)) return null;
+
+  return {
+    key: JSON.stringify([contestId, index]),
+    name,
+    url: `https://codeforces.com/problemset/problem/${contestId}/${encodeURIComponent(index)}`,
+    rating,
+    topics,
+  };
+}
+
+async function refreshCatalog(): Promise<CatalogSnapshot> {
+  const result = await request("problemset.problems", { lang: "en" });
+  if (!isRecord(result) || !Array.isArray(result.problems)) {
+    throw new Error("Invalid Codeforces catalog response");
+  }
+
+  const parsed = result.problems.map(parseCatalogProblem);
+  if (parsed.length > 0 && parsed.every((problem) => problem === undefined)) {
+    throw new Error("Codeforces catalog contained no valid problems");
+  }
+  const problems = parsed.filter((problem): problem is CandidateProblem => problem != null);
+  return { data: { problems }, fetchedAt: new Date().toISOString() };
+}
+
+export async function fetchCodeforcesCatalog(): Promise<CatalogResult> {
+  try {
+    const snapshot = await sourceCache.getOrRefresh(CATALOG_KEY, CF_CATALOG_TTL_MS, refreshCatalog);
+    return { status: "ok", ...snapshot };
+  } catch {
+    const stale = sourceCache.getLastGood<CatalogSnapshot>(CATALOG_KEY);
+    if (stale && stale.ageMs <= CF_CATALOG_MAX_AGE_MS) {
+      return {
+        status: "partial",
+        ...stale.value,
+        issues: [{ scope: "catalog", code: "stale", ageMs: stale.ageMs }],
+      };
+    }
+    return { status: "unavailable", data: null, issues: [{ scope: "catalog", code: "upstream" }] };
   }
 }
