@@ -114,7 +114,7 @@ test("marks malformed history rows as incomplete and retains usable rows and acc
 test("reports an explicit unknown handle from an HTTP error envelope", async () => {
   fetchMock.mockResolvedValueOnce(failed("handles: User with handle missing not found", { status: 400 }));
   expect(await finish(fetchCodeforcesUser("missing"))).toEqual({
-    status: "unavailable", data: null, issues: [{ scope: "profile", code: "hiddenOrMissing" }],
+    status: "unavailable", data: null, issues: [{ scope: "profile", code: "unknownHandle" }],
   });
   expect(fetchMock).toHaveBeenCalledTimes(1);
 });

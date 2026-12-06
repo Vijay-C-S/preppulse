@@ -63,7 +63,7 @@ async function request(method: "user.info" | "user.status", params: Record<strin
         if (body.status === "FAILED" && typeof body.comment === "string") {
           if (/call limit exceeded/i.test(body.comment)) throw new CodeforcesThrottleError(retryAfter);
           if (/\bhandle\b.*\bnot found\b/i.test(body.comment)) {
-            throw new RefreshFailure({ scope, code: "hiddenOrMissing" });
+            throw new RefreshFailure({ scope, code: "unknownHandle" });
           }
         }
         if (response.ok && body.status === "OK") return body.result;
@@ -186,7 +186,7 @@ export async function fetchCodeforcesUser(handle: string): Promise<CodeforcesUse
     if (!(error instanceof RefreshFailure)) throw error;
 
     const issues: CodeforcesIssue[] = [error.issue];
-    if (error.issue.scope === "profile" && error.issue.code === "hiddenOrMissing") {
+    if (error.issue.scope === "profile" && error.issue.code === "unknownHandle") {
       return { status: "unavailable", data: null, issues };
     }
     const stale = sourceCache.getLastGood<Snapshot>(key);
