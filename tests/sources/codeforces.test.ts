@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "../../src/lib/sources/cache";
+import { CF_CATALOG_MAX_AGE_MS, CF_CATALOG_TTL_MS, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "../../src/lib/sources/cache";
 
 const startTime = Date.parse("2026-12-05T00:00:00Z");
 const fetchMock = vi.fn<typeof fetch>();
+let fetchCodeforcesCatalog: typeof import("../../src/lib/sources/codeforces").fetchCodeforcesCatalog;
 let fetchCodeforcesUser: typeof import("../../src/lib/sources/codeforces").fetchCodeforcesUser;
 
 const ok = (result: unknown) => Response.json({ status: "OK", result });
 const failed = (comment: string, init?: ResponseInit) => Response.json({ status: "FAILED", comment }, init);
+const problem = { contestId: 4, index: "A", name: "Watermelon", rating: 800, tags: ["number theory", "math", "*special", "binary search"] };
+const catalog = (...problems: unknown[]) => Response.json({ status: "OK", result: { problems } });
 const profile = { handle: "Tourist", rating: 3900 };
 const accepted = {
   id: 1,
@@ -23,7 +26,7 @@ beforeEach(async () => {
   vi.resetModules();
   fetchMock.mockReset();
   vi.stubGlobal("fetch", fetchMock);
-  ({ fetchCodeforcesUser } = await import("../../src/lib/sources/codeforces"));
+  ({ fetchCodeforcesCatalog, fetchCodeforcesUser } = await import("../../src/lib/sources/codeforces"));
 });
 
 afterEach(() => {
@@ -237,5 +240,65 @@ test("maps invalid history responses to upstream and leaves history unknown", as
     status: "partial",
     data: { profile },
     issues: [{ scope: "history", code: "upstream" }],
+  });
+});
+
+test("shares the catalog across concurrent callers and refreshes at 24 hours", async () => {
+  fetchMock.mockResolvedValueOnce(catalog(problem)).mockResolvedValueOnce(catalog({ ...problem, rating: 900 }));
+  const [first, second] = await Promise.all([fetchCodeforcesCatalog(), fetchCodeforcesCatalog()]);
+  expect(first).toMatchObject({
+    status: "ok",
+    data: { problems: [{
+      key: '[4,"A"]', name: "Watermelon", rating: 800, topics: ["math", "search"],
+      url: "https://codeforces.com/problemset/problem/4/A",
+    }] },
+  });
+  expect(second).toEqual(first);
+  await vi.advanceTimersByTimeAsync(CF_CATALOG_TTL_MS - 1);
+  expect(await fetchCodeforcesCatalog()).toEqual(first);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledWith("https://codeforces.com/api/problemset.problems?lang=en", expect.any(Object));
+
+  await vi.advanceTimersByTimeAsync(1);
+  const refreshed = await Promise.all([fetchCodeforcesCatalog(), fetchCodeforcesCatalog()]);
+  expect(refreshed[0]).toMatchObject({ status: "ok", data: { problems: [{ rating: 900 }] } });
+  expect(refreshed[1]).toEqual(refreshed[0]);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test.each([3 * CF_CATALOG_TTL_MS, CF_CATALOG_MAX_AGE_MS])("returns stale catalog data at age %i ms", async (ageMs) => {
+  fetchMock.mockResolvedValueOnce(catalog(problem)).mockResolvedValueOnce(new Response(null, { status: 503 }));
+  const first = await fetchCodeforcesCatalog();
+  await vi.advanceTimersByTimeAsync(ageMs);
+
+  expect(await fetchCodeforcesCatalog()).toEqual({
+    ...first,
+    status: "partial",
+    issues: [{ scope: "catalog", code: "stale", ageMs }],
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
+test("reports upstream failure after the seven-day stale window", async () => {
+  fetchMock.mockResolvedValueOnce(catalog(problem)).mockRejectedValueOnce(new Error("Network failure"));
+  await fetchCodeforcesCatalog();
+  await vi.advanceTimersByTimeAsync(CF_CATALOG_MAX_AGE_MS + 1);
+
+  expect(await fetchCodeforcesCatalog()).toEqual({
+    status: "unavailable", data: null, issues: [{ scope: "catalog", code: "upstream" }],
+  });
+});
+
+test("omits unrated problems from a mixed catalog", async () => {
+  fetchMock.mockResolvedValueOnce(catalog(problem, { ...problem, index: "B", rating: undefined }));
+  expect(await fetchCodeforcesCatalog()).toMatchObject({
+    status: "ok", data: { problems: [{ key: '[4,"A"]', rating: 800 }] },
+  });
+});
+
+test("returns an empty catalog when every problem is unrated", async () => {
+  fetchMock.mockResolvedValueOnce(catalog({ ...problem, rating: undefined }));
+  expect(await fetchCodeforcesCatalog()).toMatchObject({
+    status: "ok", data: { problems: [] },
   });
 });
