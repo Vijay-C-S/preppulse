@@ -24,6 +24,13 @@ const accepted = {
 const success = (rows: unknown[] = [recent]) => Response.json({
   data: { matchedUser, recentAcSubmissionList: rows },
 });
+const question = (...slugs: string[]) => Response.json({
+  data: { question: { topicTags: slugs.map((slug) => ({ slug })) } },
+});
+
+const requestedSlugs = () => fetchMock.mock.calls.map(([, init]) =>
+  JSON.parse(String(init?.body)).variables.titleSlug,
+).filter(Boolean);
 
 beforeEach(async () => {
   vi.useFakeTimers();
@@ -40,7 +47,9 @@ afterEach(() => {
 });
 
 test("fetches both fields in one POST and merges all three tag groups", async () => {
-  fetchMock.mockResolvedValueOnce(success([recent, { titleSlug: "valid-anagram", timestamp: recent.timestamp }]));
+  fetchMock.mockResolvedValueOnce(success([recent, { titleSlug: "valid-anagram", timestamp: recent.timestamp }]))
+    .mockResolvedValueOnce(question())
+    .mockResolvedValueOnce(question());
 
   expect(await fetchLeetCodeProfile(" Lee215 ")).toEqual({
     status: "ok",
@@ -50,7 +59,7 @@ test("fetches both fields in one POST and merges all three tag groups", async ()
       recentSubmissions: [accepted, { ...accepted, id: `valid-anagram:${recent.timestamp}`, problemKey: "valid-anagram" }],
     },
   });
-  expect(fetchMock).toHaveBeenCalledExactlyOnceWith("https://leetcode.com/graphql", expect.objectContaining({
+  expect(fetchMock).toHaveBeenNthCalledWith(1, "https://leetcode.com/graphql", expect.objectContaining({
     method: "POST",
     headers: { "Content-Type": "application/json" },
     signal: expect.any(AbortSignal),
@@ -70,6 +79,7 @@ test.each([
     data: { matchedUser, recentAcSubmissionList: [recent], [field]: null },
     errors: [{ message: "Field failed", path: [field] }],
   }));
+  if (field === "matchedUser") fetchMock.mockResolvedValueOnce(question());
 
   expect(await fetchLeetCodeProfile("lee215")).toEqual({
     status: "partial",
@@ -80,7 +90,7 @@ test.each([
 });
 
 test("classifies an explicit unknown handle even with a stale snapshot available", async () => {
-  fetchMock.mockResolvedValueOnce(success()).mockResolvedValueOnce(Response.json({
+  fetchMock.mockResolvedValueOnce(success([])).mockResolvedValueOnce(Response.json({
     data: { matchedUser: null, recentAcSubmissionList: [] },
     errors: [{ message: "That user does not exist.", path: ["matchedUser"] }],
   }));
@@ -106,7 +116,7 @@ test.each(["30", "Sat, 05 Dec 2026 00:00:30 GMT"])("honors Retry-After %s", asyn
   expect(fetchMock).toHaveBeenCalledTimes(1);
 
   vi.setSystemTime(startTime + 30_000);
-  fetchMock.mockResolvedValueOnce(success());
+  fetchMock.mockResolvedValueOnce(success([]));
   expect((await fetchLeetCodeProfile("lee215")).status).toBe("ok");
 });
 
@@ -122,7 +132,7 @@ test("backs off after a 429 without Retry-After", async () => {
   expect(fetchMock).toHaveBeenCalledTimes(1);
 
   vi.setSystemTime(startTime + 2_000);
-  fetchMock.mockResolvedValueOnce(success());
+  fetchMock.mockResolvedValueOnce(success([]));
   expect((await fetchLeetCodeProfile("lee215")).status).toBe("ok");
 });
 
@@ -175,23 +185,23 @@ test("skips malformed recent rows", async () => {
     { ...recent, timestamp: "999999999999999999999" },
     { ...recent, id: {} },
     { ...recent, id: 42 },
-  ]));
+  ])).mockResolvedValueOnce(question());
   expect(await fetchLeetCodeProfile("lee215")).toMatchObject({ status: "ok", data: { recentSubmissions: [accepted] } });
 });
 
 test("coalesces concurrent calls and caches by normalized handle", async () => {
-  fetchMock.mockResolvedValueOnce(success());
+  fetchMock.mockResolvedValueOnce(success()).mockResolvedValueOnce(question("array"));
   const first = fetchLeetCodeProfile(" Lee215 ");
   const second = fetchLeetCodeProfile("lee215");
   const snapshot = await first;
   expect(await second).toEqual(snapshot);
   vi.setSystemTime(startTime + USER_SNAPSHOT_TTL_MS - 1);
   expect(await fetchLeetCodeProfile("LEE215")).toEqual(snapshot);
-  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
 test("fills only missing fields from the last good snapshot until its maximum age", async () => {
-  fetchMock.mockResolvedValueOnce(success()).mockResolvedValueOnce(Response.json({
+  fetchMock.mockResolvedValueOnce(success()).mockResolvedValueOnce(question("array")).mockResolvedValueOnce(Response.json({
     data: { matchedUser: null, recentAcSubmissionList: [] },
     errors: [{ message: "Field failed", path: ["matchedUser", "tagProblemCounts"] }],
   })).mockRejectedValue(new Error("Network failed"));
@@ -223,5 +233,111 @@ test("fills only missing fields from the last good snapshot until its maximum ag
     status: "unavailable",
     data: null,
     issues: [{ scope: "profile", code: "upstream" }],
+  });
+});
+
+test("maps multiple tags and aliases, drops unmapped tags, and looks up duplicate slugs once", async () => {
+  fetchMock.mockResolvedValueOnce(success([recent, { ...recent, id: "43" }]))
+    .mockResolvedValueOnce(question("array", "simulation", "hash-table", "unknown-tag"));
+
+  expect(await fetchLeetCodeProfile("lee215")).toMatchObject({
+    status: "ok",
+    data: {
+      recentSubmissions: [
+        { ...accepted, topics: ["implementation", "data-structures"] },
+        { ...accepted, id: "43", topics: ["implementation", "data-structures"] },
+      ],
+    },
+  });
+  expect(requestedSlugs()).toEqual(["two-sum"]);
+  const { query, variables } = JSON.parse(String(fetchMock.mock.calls[1][1]?.body));
+  expect(variables).toEqual({ titleSlug: "two-sum" });
+  expect(query).toContain("question(titleSlug: $titleSlug)");
+  expect(query).toContain("topicTags { slug }");
+});
+
+test("reuses question topics across profile refreshes until seven days have elapsed", async () => {
+  fetchMock.mockResolvedValueOnce(success()).mockResolvedValueOnce(question("array"));
+  await fetchLeetCodeProfile("lee215");
+
+  const sevenDaysMs = 7 * 24 * 60 * 60 * 1_000;
+  vi.setSystemTime(startTime + sevenDaysMs - 1);
+  fetchMock.mockResolvedValueOnce(success());
+  expect(await fetchLeetCodeProfile("lee215")).toMatchObject({
+    status: "ok", data: { recentSubmissions: [{ ...accepted, topics: ["implementation"] }] },
+  });
+  expect(requestedSlugs()).toEqual(["two-sum"]);
+
+  vi.setSystemTime(startTime + sevenDaysMs);
+  fetchMock.mockResolvedValueOnce(question("hash-table"));
+  expect(await fetchLeetCodeProfile("lee215")).toMatchObject({
+    status: "ok", data: { recentSubmissions: [{ ...accepted, topics: ["data-structures"] }] },
+  });
+  expect(requestedSlugs()).toEqual(["two-sum", "two-sum"]);
+});
+
+test.each([
+  ["HTTP error", () => new Response(null, { status: 503 })],
+  ["invalid JSON", () => new Response("<html>Request failed</html>")],
+  ["null question", () => Response.json({ data: { question: null } })],
+] as const)("keeps the other activity and retries after a tag lookup returns %s", async (_name, failure) => {
+  const other = { ...recent, id: "43", titleSlug: "valid-anagram" };
+  const taggedOther = { ...accepted, id: "43", problemKey: "valid-anagram", topics: ["strings"] };
+  const topicCounts = { graph: 3, "hash-table": 5, array: 12 };
+  const fetchedAt = new Date(startTime).toISOString();
+  fetchMock.mockResolvedValueOnce(success([recent, other]))
+    .mockResolvedValueOnce(failure())
+    .mockResolvedValueOnce(question("string"))
+    .mockResolvedValueOnce(question("array"));
+
+  expect(await fetchLeetCodeProfile("lee215")).toEqual({
+    status: "partial",
+    fetchedAt,
+    data: { topicCounts, recentSubmissions: [accepted, taggedOther] },
+    issues: [{ scope: "tags", code: "upstream" }],
+  });
+  expect(await fetchLeetCodeProfile("lee215")).toEqual({
+    status: "ok",
+    fetchedAt,
+    data: { topicCounts, recentSubmissions: [{ ...accepted, topics: ["implementation"] }, taggedOther] },
+  });
+  expect(requestedSlugs()).toEqual(["two-sum", "valid-anagram", "two-sum"]);
+  expect(fetchMock).toHaveBeenCalledTimes(4);
+});
+
+test("uses the shared cooldown for tag requests and reports one tags issue", async () => {
+  const other = { ...recent, id: "43", titleSlug: "valid-anagram" };
+  fetchMock.mockResolvedValueOnce(success([recent, other]))
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "30" } }));
+
+  const blocked = await fetchLeetCodeProfile("lee215");
+  expect(blocked).toMatchObject({
+    status: "partial",
+    data: { recentSubmissions: [accepted, { ...accepted, id: "43", problemKey: "valid-anagram" }] },
+    issues: [{ scope: "tags", code: "rateLimited", retryAt: "2026-12-05T00:00:30.000Z" }],
+  });
+  expect(await fetchLeetCodeProfile("lee215")).toEqual(blocked);
+  expect((await fetchLeetCodeProfile("other-user")).status).toBe("unavailable");
+  expect(requestedSlugs()).toEqual(["two-sum"]);
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+
+  vi.setSystemTime(startTime + 30_000);
+  fetchMock.mockResolvedValueOnce(question("array")).mockResolvedValueOnce(question("string"));
+  expect((await fetchLeetCodeProfile("lee215")).status).toBe("ok");
+  expect(requestedSlugs()).toEqual(["two-sum", "two-sum", "valid-anagram"]);
+});
+
+test("reports a tag request timeout while retaining the profile", async () => {
+  fetchMock.mockResolvedValueOnce(success())
+    .mockImplementationOnce((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
+    }));
+  const result = fetchLeetCodeProfile("lee215");
+  await vi.advanceTimersByTimeAsync(10_000);
+
+  expect(await result).toMatchObject({
+    status: "partial",
+    data: { recentSubmissions: [accepted] },
+    issues: [{ scope: "tags", code: "timeout" }],
   });
 });

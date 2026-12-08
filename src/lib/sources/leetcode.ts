@@ -1,10 +1,10 @@
-import type { LcProfilePayload, SourceIssue, SourceResult, Submission } from "../types";
-import { sourceCache, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "./cache";
+import type { LcProfilePayload, SourceIssue, SourceResult, Submission, Topic } from "../types";
+import { LC_PROBLEM_TOPICS_TTL_MS, sourceCache, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "./cache";
 
 const TIMEOUT_MS = 10_000;
 const INITIAL_BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 60_000;
-const QUERY = `
+const PROFILE_QUERY = `
   query ProfileActivity($username: String!, $limit: Int!) {
     matchedUser(username: $username) {
       tagProblemCounts {
@@ -20,6 +20,49 @@ const QUERY = `
     }
   }
 `;
+const QUESTION_QUERY = `
+  query QuestionTopics($titleSlug: String!) {
+    question(titleSlug: $titleSlug) {
+      topicTags { slug }
+    }
+  }
+`;
+
+const topicsByTag = new Map<string, Topic>([
+  ["array", "implementation"],
+  ["simulation", "implementation"],
+  ["enumeration", "implementation"],
+  ["math", "math"],
+  ["number-theory", "math"],
+  ["greedy", "greedy"],
+  ["dynamic-programming", "dp"],
+  ["graph", "graphs"],
+  ["graph-theory", "graphs"],
+  ["depth-first-search", "graphs"],
+  ["breadth-first-search", "graphs"],
+  ["shortest-path", "graphs"],
+  ["tree", "trees"],
+  ["binary-tree", "trees"],
+  ["binary-search-tree", "trees"],
+  ["string", "strings"],
+  ["string-matching", "strings"],
+  ["suffix-array", "strings"],
+  ["binary-search", "search"],
+  ["sorting", "sorting"],
+  ["hash-table", "data-structures"],
+  ["stack", "data-structures"],
+  ["queue", "data-structures"],
+  ["heap-priority-queue", "data-structures"],
+  ["segment-tree", "data-structures"],
+  ["union-find", "data-structures"],
+  ["two-pointers", "two-pointers"],
+  ["sliding-window", "two-pointers"],
+  ["bit-manipulation", "bitwise"],
+  ["bitmask", "bitwise"],
+  ["combinatorics", "combinatorics"],
+  ["probability-and-statistics", "combinatorics"],
+  ["geometry", "geometry"],
+]);
 
 type Snapshot = { data: LcProfilePayload; fetchedAt: string };
 type LeetCodeIssue = SourceIssue & { ageMs?: number };
@@ -58,7 +101,7 @@ function throttle(header: string | null): RefreshFailure {
   return failure;
 }
 
-async function request(handle: string): Promise<unknown> {
+async function request(query: string, variables: Record<string, string | number>): Promise<unknown> {
   if (cooldown && Date.now() < cooldown.until) throw cooldown.failure;
 
   const controller = new AbortController();
@@ -67,7 +110,7 @@ async function request(handle: string): Promise<unknown> {
     const response = await fetch("https://leetcode.com/graphql", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query: QUERY, variables: { username: handle, limit: 20 } }),
+      body: JSON.stringify({ query, variables }),
       cache: "no-store",
       signal: controller.signal,
     });
@@ -133,7 +176,7 @@ function parseRecentSubmissions(rows: unknown): Submission[] | undefined {
 }
 
 async function refresh(handle: string): Promise<Snapshot> {
-  const body = await request(handle);
+  const body = await request(PROFILE_QUERY, { username: handle, limit: 20 });
   const errors = isRecord(body) && Array.isArray(body.errors) ? body.errors.filter(isRecord) : [];
   if (errors.some(({ message }) => typeof message === "string" && /\buser does not exist\b/i.test(message))) {
     throw new RefreshFailure([{ scope: "profile", code: "unknownHandle" }]);
@@ -165,7 +208,7 @@ async function refresh(handle: string): Promise<Snapshot> {
   throw new RefreshFailure([...issues.values()], partial);
 }
 
-export async function fetchLeetCodeProfile(handle: string): Promise<SourceResult<LcProfilePayload>> {
+async function readProfile(handle: string): Promise<SourceResult<LcProfilePayload>> {
   const trimmedHandle = handle.trim();
   const key = `lc:user:v1:${trimmedHandle.toLowerCase()}`;
   try {
@@ -195,4 +238,63 @@ export async function fetchLeetCodeProfile(handle: string): Promise<SourceResult
     }
     return { status: "unavailable", data: null, issues };
   }
+}
+
+async function fetchQuestionTopics(titleSlug: string): Promise<Topic[]> {
+  const body = await request(QUESTION_QUERY, { titleSlug });
+  const data = isRecord(body) && isRecord(body.data) ? body.data : {};
+  const tags = isRecord(data.question) ? data.question.topicTags : undefined;
+  if ((isRecord(body) && Array.isArray(body.errors) && body.errors.length > 0) || !Array.isArray(tags)) {
+    throw new RefreshFailure([{ scope: "tags", code: "upstream" }]);
+  }
+
+  const topics = new Set<Topic>();
+  for (const tag of tags) {
+    if (!isRecord(tag) || typeof tag.slug !== "string") {
+      throw new RefreshFailure([{ scope: "tags", code: "upstream" }]);
+    }
+    const topic = topicsByTag.get(tag.slug);
+    if (topic) topics.add(topic);
+  }
+  return [...topics];
+}
+
+export async function fetchLeetCodeProfile(handle: string): Promise<SourceResult<LcProfilePayload>> {
+  const profile = await readProfile(handle);
+  if (profile.status === "unavailable" || !profile.data.recentSubmissions?.length) return profile;
+
+  const { recentSubmissions } = profile.data;
+  const topicsBySlug = new Map<string, Topic[]>();
+  let tagIssue: SourceIssue | undefined;
+  for (const { problemKey } of recentSubmissions) {
+    if (topicsBySlug.has(problemKey)) continue;
+    try {
+      const topics = await sourceCache.getOrRefresh(
+        `lc:question:v1:${problemKey}`,
+        LC_PROBLEM_TOPICS_TTL_MS,
+        () => fetchQuestionTopics(problemKey),
+      );
+      topicsBySlug.set(problemKey, topics);
+    } catch (error) {
+      if (!(error instanceof RefreshFailure)) throw error;
+      tagIssue ??= { ...error.issues[0], scope: "tags" };
+      topicsBySlug.set(problemKey, []);
+    }
+  }
+
+  const submissions = recentSubmissions.map((submission) => ({
+    ...submission,
+    topics: topicsBySlug.get(submission.problemKey) ?? [],
+  }));
+  if (profile.status === "ok" && !tagIssue) {
+    return { ...profile, data: { ...profile.data, recentSubmissions: submissions } };
+  }
+  const issues = profile.status === "partial" ? [...profile.issues] : [];
+  if (tagIssue) issues.push(tagIssue);
+  return {
+    status: "partial",
+    data: { ...profile.data, recentSubmissions: submissions },
+    fetchedAt: profile.fetchedAt,
+    issues,
+  };
 }
