@@ -752,6 +752,115 @@ Commit, push, and open a PR titled "B7: Enrich recent LeetCode solves with tags"
 
 **Learning** Enriching after the profile cache read lets failed tag lookups retry on the next call while preserving the profile snapshot.
 
+## Entry 16
+
+**Date** 2026-12-10
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Astra, high.
+
+**Why this choice** The shared mapping and counting rules feed every later score, so correctness mattered more than speed.
+
+### Exact prompt
+
+```text
+Implement B8 (issue #9) from docs/TASKS.md on a new branch b8-taxonomy from main. Follow AGENTS.md and
+the "Shared topic taxonomy" section of docs/ARCHITECTURE.md.
+
+1. Create src/lib/core/topics.ts (pure, no I/O):
+   - normalizeTag(tag): trim, lowercase, collapse runs of whitespace or hyphens to one space.
+   - mapTags(platform, tags) -> { topics: Topic[]; unmapped: string[] }, using one alias table per
+     platform that matches the ARCHITECTURE table exactly. Deduplicate topics, keep TOPICS order,
+     and keep unmapped tags (deduplicated) for diagnostics.
+   - cfSolvedByTopic(submissions): for each topic, the number of distinct accepted CF problemKeys
+     tagged with it. A problem accepted several times counts once per topic.
+   - lcSolvedByTopic(topicCounts): for each topic, the maximum count across its LC aliases (not the
+     sum). Ignore unmapped slugs. Never use recentSubmissions here.
+   - Both return a Record<Topic, number> with all 14 topics, zero-filled.
+2. Delete the two local topicsByTag maps in src/lib/sources/codeforces.ts and leetcode.ts and use
+   mapTags from core instead. Behavior must stay the same; existing source tests must pass unchanged.
+
+Add tests/core/topics.test.ts: every alias in the table maps to its topic (table-driven), normalization
+("Dynamic-Programming", "dfs  and similar"), unknown tags go to unmapped, multi-tag submissions credit
+every topic, repeated accepts of one CF problem count once, failed CF submissions are not counted, LC
+max across aliases (tree 5, binary-tree 8 -> trees 8), empty inputs give 14 zeros.
+
+Touch only those files. Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push,
+and open a PR titled "B8: Topic taxonomy and aggregation" with "Closes #9" and a one-paragraph summary.
+
+```
+
+**What Codex did** Centralized the documented 14-topic mapping and switched both source adapters to it. Codeforces credits each accepted problem once per mapped topic, and LeetCode takes the maximum aggregate count across aliases.
+
+**What I accepted/changed** I accepted the shared mapping and aggregation tests. The Codeforces "binary trees" alias was dropped to match the architecture table exactly.
+
+**Result** [PR #34](https://github.com/Vijay-C-S/preppulse/pull/34) and commit [2d97a79](https://github.com/Vijay-C-S/preppulse/commit/2d97a79).
+
+![Entry 16 topic taxonomy and aggregation screenshot](screenshots/16-taxonomy.png)
+
+**Learning** Codeforces problem IDs support deduplication per topic. Taking the maximum across LeetCode aliases avoids adding counts that may overlap.
+
+## Entry 17
+
+**Date** 2026-12-10
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Astra, high.
+
+**Why this choice** Weighted scoring with missing-signal renormalization and UTC day boundaries is easy to get subtly wrong.
+
+### Exact prompt
+
+```text
+Implement B9 (issue #10) from docs/TASKS.md on a new branch b9-weakness from main. Follow AGENTS.md and
+the "Weakness scoring" section of docs/ARCHITECTURE.md exactly.
+
+Create src/lib/core/weakness.ts (pure, no I/O, no Date.now()):
+  scoreTopics(input: {
+    stats: TopicStat[];            // one per topic, all 14
+    now: string;                   // ISO 8601 UTC analysis instant
+    cfHistoryComplete: boolean;    // false -> omit the failure term for every topic
+    observedTaggedJudged: number;  // distinct tagged, judged submissions across both platforms
+  }): WeaknessScore[]
+
+- Count sources: cfSolved / lcSolved of null means that source is unusable and is dropped for every
+  topic. S = sum of the usable counts for the topic; A = mean of S across all 14 topics.
+  Deficit D = max(0, 1 - S/A); null when no count source is usable or A = 0.
+- Recency R = min(1, UTC calendar days from lastSolveDay to the day of now / 14); null when
+  lastSolveDay is null. A lastSolveDay after now counts as 0 days.
+- Failure F = cfFailed / cfJudged; null when cfJudged is 0 or cfHistoryComplete is false.
+- Weights 0.45 / 0.35 / 0.20. score = 100 * sum(weight * term) / sum(weights of non-null terms),
+  full precision (no rounding); null when every term is null.
+- confidence = "low" when observedTaggedJudged < 5, else "normal".
+- Return results in TOPICS order. Leave ranking and the starter topic order to B11.
+
+Add tests/core/weakness.test.ts:
+- the worked example from ARCHITECTURE (LC unavailable, A = 4, DP S = 2, last solve 7 days ago,
+  3 of 5 judged failed) scores 52 (toBeCloseTo);
+- the LC-only variant (D = 0.5, R = 0.5, no failure) scores 50;
+- untagged recent data leaves only D; all terms null -> score null;
+- A = 0 omits D; recency caps at 1 after 14+ days and is 0 for a future day;
+- incomplete CF history omits F; cfJudged 0 omits F;
+- UTC day boundaries (a solve at 23:59 UTC vs now at 00:01 UTC the next day = 1 day);
+- confidence low at 4 and normal at 5.
+
+Touch only those two files. Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit,
+push, and open a PR titled "B9: Weakness scoring" with "Closes #10" and a one-paragraph summary.
+
+```
+
+**What Codex did** Implemented a pure scorer that combines solved deficit, UTC solve recency, and Codeforces failure rate using the available weights. It returns scores in canonical topic order and labels confidence from observed tagged, judged submissions.
+
+**What I accepted/changed** I accepted the scorer and tests that reproduce the documented worked examples (52 and 50) and cover missing signals, UTC boundaries, and the confidence threshold.
+
+**Result** [PR #35](https://github.com/Vijay-C-S/preppulse/pull/35) and commit [d5b05a5](https://github.com/Vijay-C-S/preppulse/commit/d5b05a5).
+
+![Entry 17 weakness scoring screenshot](screenshots/17-weakness.png)
+
+**Learning** Renormalizing by the weights of available signals keeps partial data from depressing the score. Calendar-day subtraction counts a UTC midnight crossing even when only two minutes elapse.
+
 ## Entry template
 
 - Date:
