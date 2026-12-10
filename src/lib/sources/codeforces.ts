@@ -1,19 +1,10 @@
+import { mapTags } from "../core/topics";
 import type { CandidateProblem, CfCatalogPayload, CfHistoryPayload, SourceIssue, SourceResult, Submission, Topic } from "../types";
 import { CF_CATALOG_MAX_AGE_MS, CF_CATALOG_TTL_MS, sourceCache, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "./cache";
 import { CodeforcesThrottleError, scheduleCodeforcesRequest } from "./codeforces-limiter";
 
 const TIMEOUT_MS = 10_000;
 const CATALOG_KEY = "cf:catalog:standard:en:v1";
-
-const topicsByTag = new Map<string, Topic>([
-  ["implementation", "implementation"], ["constructive algorithms", "implementation"], ["brute force", "implementation"],
-  ["math", "math"], ["number theory", "math"], ["greedy", "greedy"], ["dp", "dp"],
-  ["graphs", "graphs"], ["dfs and similar", "graphs"], ["shortest paths", "graphs"], ["graph matchings", "graphs"],
-  ["trees", "trees"], ["binary trees", "trees"], ["strings", "strings"], ["string suffix structures", "strings"],
-  ["binary search", "search"], ["ternary search", "search"], ["sortings", "sorting"],
-  ["data structures", "data-structures"], ["dsu", "data-structures"], ["two pointers", "two-pointers"],
-  ["bitmasks", "bitwise"], ["combinatorics", "combinatorics"], ["probabilities", "combinatorics"], ["geometry", "geometry"],
-]);
 
 const failedVerdicts = new Set([
   "COMPILATION_ERROR", "RUNTIME_ERROR", "WRONG_ANSWER", "PRESENTATION_ERROR",
@@ -115,12 +106,7 @@ function parseTopics(problem: unknown): Topic[] | undefined {
   if (tags === undefined) return [];
   if (!Array.isArray(tags) || !tags.every((tag): tag is string => typeof tag === "string")) return;
 
-  const topics = new Set<Topic>();
-  for (const tag of tags) {
-    const topic = topicsByTag.get(tag.trim().toLowerCase().replace(/[\s-]+/g, " "));
-    if (topic) topics.add(topic);
-  }
-  return [...topics];
+  return mapTags("cf", tags).topics;
 }
 
 function parseHistory(rows: unknown[]): CfHistoryPayload {
