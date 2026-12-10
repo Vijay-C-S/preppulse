@@ -1,3 +1,4 @@
+import { mapTags } from "../core/topics";
 import type { LcProfilePayload, SourceIssue, SourceResult, Submission, Topic } from "../types";
 import { LC_PROBLEM_TOPICS_TTL_MS, sourceCache, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "./cache";
 
@@ -27,42 +28,6 @@ const QUESTION_QUERY = `
     }
   }
 `;
-
-const topicsByTag = new Map<string, Topic>([
-  ["array", "implementation"],
-  ["simulation", "implementation"],
-  ["enumeration", "implementation"],
-  ["math", "math"],
-  ["number-theory", "math"],
-  ["greedy", "greedy"],
-  ["dynamic-programming", "dp"],
-  ["graph", "graphs"],
-  ["graph-theory", "graphs"],
-  ["depth-first-search", "graphs"],
-  ["breadth-first-search", "graphs"],
-  ["shortest-path", "graphs"],
-  ["tree", "trees"],
-  ["binary-tree", "trees"],
-  ["binary-search-tree", "trees"],
-  ["string", "strings"],
-  ["string-matching", "strings"],
-  ["suffix-array", "strings"],
-  ["binary-search", "search"],
-  ["sorting", "sorting"],
-  ["hash-table", "data-structures"],
-  ["stack", "data-structures"],
-  ["queue", "data-structures"],
-  ["heap-priority-queue", "data-structures"],
-  ["segment-tree", "data-structures"],
-  ["union-find", "data-structures"],
-  ["two-pointers", "two-pointers"],
-  ["sliding-window", "two-pointers"],
-  ["bit-manipulation", "bitwise"],
-  ["bitmask", "bitwise"],
-  ["combinatorics", "combinatorics"],
-  ["probability-and-statistics", "combinatorics"],
-  ["geometry", "geometry"],
-]);
 
 type Snapshot = { data: LcProfilePayload; fetchedAt: string };
 type LeetCodeIssue = SourceIssue & { ageMs?: number };
@@ -248,15 +213,14 @@ async function fetchQuestionTopics(titleSlug: string): Promise<Topic[]> {
     throw new RefreshFailure([{ scope: "tags", code: "upstream" }]);
   }
 
-  const topics = new Set<Topic>();
+  const slugs: string[] = [];
   for (const tag of tags) {
     if (!isRecord(tag) || typeof tag.slug !== "string") {
       throw new RefreshFailure([{ scope: "tags", code: "upstream" }]);
     }
-    const topic = topicsByTag.get(tag.slug);
-    if (topic) topics.add(topic);
+    slugs.push(tag.slug);
   }
-  return [...topics];
+  return mapTags("lc", slugs).topics;
 }
 
 export async function fetchLeetCodeProfile(handle: string): Promise<SourceResult<LcProfilePayload>> {
