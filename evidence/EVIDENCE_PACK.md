@@ -560,6 +560,198 @@ Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push, an
 
 **Learning** Fake time makes it possible to verify the order and timing of concurrent requests and retries without hitting the API.
 
+## Entry 12
+
+**Date** 2026-12-06
+
+**Stage** Build
+
+**Surface, model, effort** VS Code extension, GPT 6.2 Sol, medium. Follow-up fix used GPT 6.2 Sol, low.
+
+**Why this choice** The profile and full history needed shared rate limiting, complete snapshot validation, and distinct failure states.
+
+### Exact prompt
+
+```text
+Implement issue #5 (B4: Fetch Codeforces profiles and history) on a new branch b4-cf-history.\
+\
+Read AGENTS.md, docs/ARCHITECTURE.md (source results, cache table, recommendation rule 1) and src/lib/core/types.ts first.\
+\
+Scope: only src/lib/sources/codeforces.ts and tests/sources/codeforces.test.ts.\
+\
+Requirements:\
+\- Fetch the profile with user.info and the full history with ONE user.status?handle=\<handle> request, omitting from and count. Route every request through scheduleCodeforcesRequest from codeforces-limiter.ts and cache results in sourceCache with USER_SNAPSHOT_TTL_MS.\
+\- Return the typed source result from types.ts. Preserve all accepted problem keys, including problems with no tags. Distinguish a successful empty history (zero activity), an incomplete history and a stale fallback. getLastGood does not enforce max age, so check USER_SNAPSHOT_MAX_AGE_MS yourself and attach a stale issue with the snapshot age.\
+\- Abort requests after 10 seconds. Map a CF "handle not found" to hiddenOrMissing. Throw CodeforcesThrottleError on HTTP 429 or "Call limit exceeded". Map other failures to upstream.\
+\- Replace a complete history snapshot only after the full response is received and validated.\
+\- Tests mock fetch (no real network) and use fake timers: timeout, unknown handle, rate limit, empty history, accepted keys with no tags, stale fallback inside and beyond 24 h.\
+\
+Run npm run lint, npx tsc --noEmit and npm test. All must pass. Commit, push, and open a PR whose body contains "Closes #5".
+```
+
+```text
+On branch b4-cf-history (PR #30): an explicit Codeforces "handle ... not found" failure must map to the SourceIssue code "unknownHandle", not "hiddenOrMissing" (docs/ARCHITECTURE.md line 143, docs/DATA_SOURCES.md). Update the code and the unknown-handle test. Run lint, tsc and tests, commit and push to the same branch.
+```
+
+**What Codex did** Fetched Codeforces profiles and full submission history through the shared limiter and cache, preserving accepted keys for untagged problems. Tests covered empty and incomplete history, stale snapshots, and request failures.
+
+**What I accepted/changed** I requested a follow-up so explicit handle lookup failures return `unknownHandle` instead of `hiddenOrMissing`. The fix updated the error classification and its test.
+
+**Result** [PR #30](https://github.com/Vijay-C-S/preppulse/pull/30) and commits [bbabab5](https://github.com/Vijay-C-S/preppulse/commit/bbabab5) and [6619dab](https://github.com/Vijay-C-S/preppulse/commit/6619dab).
+
+![Entry 12 Codeforces profile and history screenshot](screenshots/12-cf-history.png)
+
+**Learning** An explicit handle lookup error and missing profile data require different result codes.
+
+## Entry 13
+
+**Date** 2026-12-06
+
+**Stage** Build
+
+**Surface, model, effort** VS Code extension, GPT 6.2 Sol, low. The rebase follow-up used GPT 6.2 Sol, medium.
+
+**Why this choice** The initial catalog work reused the existing cache and limiter. The rebase needed to reconcile two branches that added the same files.
+
+### Exact prompt
+
+```text
+Implement issue #6 (B5: Fetch the Codeforces problem catalog) on a new branch b5-cf-catalog from updated main.\
+\
+Scope: only src/lib/sources/codeforces.ts and tests/sources/codeforces.test.ts.\
+\
+\- Fetch problemset.problems through scheduleCodeforcesRequest and cache it in sourceCache for CF_CATALOG_TTL_MS (24 h), shared across all handles.\
+\- Keep problem identity (contestId + index key), rating (may be missing) and tags.\
+\- If refresh fails, return the cached catalog up to CF_CATALOG_MAX_AGE_MS (7 days) labelled with a stale issue and its age; beyond that return an upstream failure. Coalesce concurrent refreshes.\
+\- Tests with mocked fetch and fake timers: fresh hit, 24 h expiry, stale fallback at 3 days, rejection after 7 days, problems without rating.\
+\
+Run lint, tsc and tests. Commit, push, open a PR with "Closes #6".
+```
+
+```text
+PR #30 (B4) is merged into main. Rebase branch b5-cf-catalog (PR #31) onto main and resolve the conflicts so src/lib/sources/codeforces.ts contains both fetchCodeforcesUser and fetchCodeforcesCatalog, and tests/sources/codeforces.test.ts keeps every test from both branches.\
+\- Share one request/timeout/throttle helper between the two functions instead of duplicating it.\
+\- Return the CfCatalogPayload contract from src/lib/types.ts (CandidateProblem with topics: Topic[]), mapping tags with the same topicsByTag map B4 uses. CandidateProblem.rating is required, so leave unrated problems out of the payload and add a test for that.\
+\- Keep behaviour otherwise: 24 h TTL, stale fallback up to 7 days with ageMs, keys JSON.stringify([contestId, index]).\
+Run lint, tsc and tests. Force-push with --force-with-lease to b5-cf-catalog.
+```
+
+**What Codex did** Added a shared catalog with a 24-hour cache and a seven-day stale fallback. During the rebase, Codex combined both fetchers in `codeforces.ts` with one request helper and used `CfCatalogPayload` to return mapped topics and omit unrated problems.
+
+**What I accepted/changed** I requested the shared helper and rated-only payload. Codex stopped before force-pushing because GitHub still showed PR #30 as unmerged.
+
+**Result** [PR #31](https://github.com/Vijay-C-S/preppulse/pull/31) and commit [6d9f551](https://github.com/Vijay-C-S/preppulse/commit/6d9f551).
+
+![Entry 13 Codeforces problem catalog screenshot](screenshots/13-cf-catalog.png)
+
+**Learning** Rebasing overlapping source changes after the dependency PR merges keeps the catalog review focused on B5.
+
+## Entry 14
+
+**Date** 2026-12-07
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI 0.174 (headless codex exec), GPT 6.2 Sol, medium.
+
+**Why this choice** The task ran locally because no GitHub environment was connected for a cloud task.
+
+### Exact prompt
+
+```text
+Read AGENTS.md, docs/ARCHITECTURE.md ("Fetching, caching and failures") and docs/DATA_SOURCES.md
+("LeetCode unofficial GraphQL"). Implement task B6 from docs/TASKS.md (issue #7) on a new branch
+b6-lc-profile created from origin/main.
+
+Add src/lib/sources/leetcode.ts exporting fetchLeetCodeProfile(handle) that returns
+SourceResult<LcProfilePayload> (types in src/lib/types.ts; do not change them).
+Follow the patterns in src/lib/sources/codeforces.ts and reuse src/lib/sources/cache.ts.
+
+1. One POST to https://leetcode.com/graphql with matchedUser.tagProblemCounts
+   (advanced/intermediate/fundamental) and recentAcSubmissionList(limit: 20). 10-second timeout
+   via AbortController.
+2. topicCounts: keyed by tagSlug -> problemsSolved, merged across the three groups.
+3. recentSubmissions: source "lc", outcome "accepted", topics [] (B7 adds tags),
+   problemKey = titleSlug, id = submission id if present else `${titleSlug}:${timestamp}`,
+   submittedAt from the Unix-seconds string as ISO UTC. Skip malformed rows.
+4. Read GraphQL errors even on HTTP 200 and keep partial data: if one field errors and the other
+   has data, return "partial" with an issue scoped "topicCounts" or "recent".
+5. Classification: an explicit "user does not exist" error -> unknownHandle (profile scope,
+   unavailable, never served from stale cache). HTTP 429 -> rateLimited with retryAt from
+   Retry-After when present. Abort -> timeout. Non-JSON / 403 / 5xx -> upstream.
+   Missing data without an explicit signal -> hiddenOrMissing. An empty recent list alone is NOT private.
+6. Cache with key `lc:user:v1:<lowercased trimmed handle>`, USER_SNAPSHOT_TTL_MS; on failure
+   serve last good up to USER_SNAPSHOT_MAX_AGE_MS as "partial" with a "stale" issue.
+   No Codeforces limiter for LeetCode.
+
+Add tests/sources/leetcode.test.ts with mocked fetch (no real network): success, merged tag groups,
+partial (one field error), unknown handle, 429 with and without Retry-After, timeout (fake timers),
+non-JSON, empty recent list stays ok, malformed rows skipped, cache hit, stale fallback.
+
+Only touch those two files (do not stage anything else, such as .claude/). Run npm run lint,
+npx tsc --noEmit and npm test; all must pass. Commit "feat: fetch LeetCode profile activity",
+push the branch and open a PR with gh whose body includes "Closes #7".
+```
+
+**What Codex did** Fetched LeetCode topic counts and recent accepted submissions in a single timed GraphQL request. The source preserves usable fields on partial errors, labels stale data, and honors Retry-After.
+
+**What I accepted/changed** I accepted the single-request implementation and the mocked-fetch coverage for partial responses and retries. The PR reports 56 passing tests.
+
+**Result** [PR #32](https://github.com/Vijay-C-S/preppulse/pull/32) and commit [9d410f1](https://github.com/Vijay-C-S/preppulse/commit/9d410f1).
+
+![Entry 14 LeetCode profile activity screenshot](screenshots/14-lc-profile.png)
+
+**Learning** GraphQL field errors can accompany usable data, so the source evaluates each field independently.
+
+## Entry 15
+
+**Date** 2026-12-08
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, medium.
+
+**Why this choice** The change needed to preserve profile activity while adding per-question caching and reusing LeetCode throttling.
+
+### Exact prompt
+
+```text
+Implement B7 (issue #8) from docs/TASKS.md on a new branch b7-lc-tags. Follow AGENTS.md.
+
+In src/lib/sources/leetcode.ts, give each recent accepted LeetCode submission its topics:
+- For each distinct titleSlug in recentSubmissions, query LeetCode GraphQL
+  question(titleSlug: $titleSlug) { topicTags { slug } } with the existing timeout and typed parsing.
+- Cache each successful lookup through sourceCache under a versioned key such as
+  lc:question:v1:<slug> with LC_PROBLEM_TOPICS_TTL_MS (seven days). Never cache a failed lookup.
+- Map tag slugs to Topic using the LeetCode slugs column of the taxonomy table in
+  docs/ARCHITECTURE.md (keep the map local for now, like topicsByTag in codeforces.ts; B8 moves both
+  into core). Drop unmapped slugs.
+- Enrich after the 15-minute profile snapshot is read, not inside refresh(), so a failed tag lookup
+  is never stored in the profile snapshot and is retried on the next call.
+- If a lookup fails (timeout, HTTP error, rate limit, bad JSON, null question), leave that solve's
+  topics empty, keep every other solve and the topic counts, and add one SourceIssue with
+  scope "tags". Do not turn an "ok" profile into "unavailable" because of tag failures.
+- Look up slugs one at a time and reuse the existing rate-limit cooldown/backoff.
+
+Add Vitest cases in tests/sources/leetcode.test.ts with mocked fetch: tags mapped (multi-tag and
+alias), unmapped slugs dropped, a cache hit makes no second request, cache expiry after seven days
+(fake timers), one failed lookup leaves only that solve untagged with a "tags" issue, failures are
+not cached, duplicate slugs are looked up once.
+
+Touch only those two files. Run npm run lint, npx tsc --noEmit and npm test; all must pass.
+Commit, push, and open a PR titled "B7: Enrich recent LeetCode solves with tags" with "Closes #8".
+```
+
+**What Codex did** Enriched recent accepted solves with mapped topics by looking up each distinct slug after reading the profile snapshot. Successful lookups are cached for seven days, and failed lookups preserve activity and report a tags issue.
+
+**What I accepted/changed** I accepted the enrichment and its tests for alias mapping, duplicate slugs, cache expiry, and failure handling. The PR reports 63 passing tests.
+
+**Result** [PR #33](https://github.com/Vijay-C-S/preppulse/pull/33) and commit [ac82520](https://github.com/Vijay-C-S/preppulse/commit/ac82520).
+
+![Entry 15 LeetCode tags enrichment screenshot](screenshots/15-lc-tags.png)
+
+**Learning** Enriching after the profile cache read lets failed tag lookups retry on the next call while preserving the profile snapshot.
+
 ## Entry template
 
 - Date:
