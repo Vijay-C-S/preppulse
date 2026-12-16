@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText, sourceStatusText,
+} from "../../src/app/components/view";
+import type { SourceSummary } from "../../src/lib/analyze";
+import type { SourceIssue } from "../../src/lib/types";
+
+describe("stored handles", () => {
+  it("round-trips the handle strings", () => {
+    const handles = { cfHandle: "cf-user", lcHandle: " lc_user " };
+    expect(parseStoredHandles(serializeStoredHandles(handles))).toEqual(handles);
+  });
+
+  it("restores a single handle", () => {
+    expect(parseStoredHandles('{"lcHandle":"lc-user"}')).toEqual({ cfHandle: "", lcHandle: "lc-user" });
+  });
+
+  it.each([null, "", "{", "null", "[]", "42", '"user"', '{"cfHandle":42}', '{"lcHandle":null}'])(
+    "ignores invalid storage %j",
+    (value) => expect(parseStoredHandles(value)).toBeNull(),
+  );
+});
+
+describe("snapshot age", () => {
+  const asOf = "2026-12-16T12:00:00.000Z";
+
+  it.each([
+    [null, "no snapshot"],
+    ["invalid", "snapshot age unknown"],
+    ["2026-12-16T12:01:00.000Z", "updated just now"],
+    ["2026-12-16T11:59:01.000Z", "updated just now"],
+    ["2026-12-16T11:59:00.000Z", "updated 1 min ago"],
+    ["2026-12-16T11:00:01.000Z", "updated 59 min ago"],
+    ["2026-12-16T11:00:00.000Z", "updated 1 h ago"],
+    ["2026-12-16T09:00:00.000Z", "updated 3 h ago"],
+    ["2026-12-15T12:00:01.000Z", "updated 23 h ago"],
+    ["2026-12-15T12:00:00.000Z", "updated 1 d ago"],
+  ])("formats snapshot %j relative to asOf", (fetchedAt, expected) => {
+    expect(snapshotAgeText(fetchedAt, asOf)).toBe(expected);
+  });
+});
+
+const statuses: [SourceSummary["status"], string][] = [
+  ["ok", "OK"],
+  ["partial", "Partial"],
+  ["unavailable", "Unavailable"],
+  ["notConfigured", "Not configured"],
+];
+
+it.each(statuses)("formats source status %s", (status, expected) => {
+  expect(sourceStatusText(status)).toBe(expected);
+});
+
+const issues: [SourceIssue["scope"], SourceIssue["code"], string][] = [
+  ["profile", "unknownHandle", "Profile — handle not found"],
+  ["profile", "privateProfile", "Profile — profile is private"],
+  ["history", "stale", "Submission history — using older cached data"],
+  ["topicCounts", "hiddenOrMissing", "Topic counts — data is hidden or missing"],
+  ["recent", "rateLimited", "Recent submissions — request limit reached"],
+  ["catalog", "upstream", "Problem catalog — platform request failed"],
+  ["tags", "incomplete", "Problem tags — data is incomplete"],
+  ["history", "timeout", "Submission history — request timed out"],
+  ["profile", "notConfigured", "Profile — not configured"],
+];
+
+it.each(issues)("describes %s issue %s", (scope, code, expected) => {
+  expect(issueText({ scope, code })).toBe(expected);
+});
+
+it.each([[null, "—"], [0, "0/100"], [52.7, "53/100"], [100, "100/100"]])(
+  "formats weakness score %j",
+  (score, expected) => expect(formatScore(score)).toBe(expected),
+);
