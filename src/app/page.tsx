@@ -1,11 +1,16 @@
+import { Dashboard } from "./components/dashboard";
+
 export default function Home() {
   return (
-    <main className="grid min-h-screen place-items-center bg-slate-950 px-6 py-16 text-white">
-      <div className="w-full max-w-xl border-l-2 border-teal-400 pl-6 sm:pl-8">
-        <h1 className="text-5xl font-semibold tracking-tight sm:text-7xl">PrepPulse</h1>
-        <p className="mt-5 max-w-md text-lg leading-relaxed text-slate-300">
-          A coding-practice coach that turns your Codeforces and LeetCode progress into a daily plan for what to solve next.
-        </p>
+    <main className="min-h-screen bg-slate-950 px-4 py-10 text-slate-100 sm:px-8 sm:py-16">
+      <div className="mx-auto max-w-5xl">
+        <header className="mb-8 border-l-2 border-teal-400 pl-5">
+          <h1 className="text-4xl font-semibold tracking-tight sm:text-6xl">PrepPulse</h1>
+          <p className="mt-3 text-slate-300">
+            A coding-practice coach that turns your Codeforces and LeetCode progress into a daily plan for what to solve next.
+          </p>
+        </header>
+        <Dashboard />
       </div>
     </main>
   );
