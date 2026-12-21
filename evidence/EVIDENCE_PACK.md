@@ -861,6 +861,311 @@ push, and open a PR titled "B9: Weakness scoring" with "Closes #10" and a one-pa
 
 **Learning** Renormalizing by the weights of available signals keeps partial data from depressing the score. Calendar-day subtraction counts a UTC midnight crossing even when only two minutes elapse.
 
+## Entry 18
+
+**Date** 2026-12-11
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Astra, high.
+
+**Why this choice** B10 needed careful reasoning about how daily outcomes move a topic through the review intervals.
+
+### Exact prompt
+
+```text
+Implement B10 (issue #11) on a new branch b10-reviews off an up-to-date main. Read AGENTS.md and the
+"Topic reviews" section of docs/ARCHITECTURE.md first; follow it exactly.
+
+Add src/lib/core/reviews.ts exporting
+  reviewSchedule({ submissions, now }: { submissions: readonly Submission[]; now: string }): Record<Topic, string | null>
+returning each topic's next review day as a UTC "YYYY-MM-DD" string, or null if the topic was never observed.
+All 14 topics must be present. Pure function: no I/O, no Date.now(); use `now` only to drop future events.
+
+Rules:
+- Bucket events per topic by UTC calendar day. A submission counts for every topic in its topics array.
+- Per day and topic: any accepted submission (CF or LC) => success day. Otherwise a CF "failed" submission
+  => failure day. "unclassified" outcomes and LC non-accepts produce no event. Events after `now` are ignored.
+- First success: due = day + 1. Success on/after due: advance interval 1 -> 3 -> 7 -> 14 (cap 14),
+  due = success day + interval. At most one advance per day. Success before due: due unchanged.
+- Failure-only day: reset the progression, due = day + 1; the next success restarts at the 1-day interval.
+- Missing days never advance anything; with no further attempt the topic stays due (due may be in the past).
+
+Add tests/core/reviews.test.ts covering: the ARCH example (successes Dec 1, 2, 5 -> due Dec 2, 5, 12;
+then failure-only Dec 8 -> due Dec 9), same-day accept + fail (accept wins), several accepts on one day
+count once, early solve keeps due date, reset then success restarts at 1 day, cap at 14 after many on-time
+successes, future events ignored, UTC day boundary (23:59Z vs 00:01Z), multi-topic submissions, unsorted
+input, unobserved topics null, empty input -> 14 nulls.
+
+Touch only those two files. Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push,
+and open a PR titled "B10: Topic reviews" with "Closes #11" and a one-paragraph summary.Implement B10 (issue #11) on a new branch b10-reviews off an up-to-date main. Read AGENTS.md and the
+"Topic reviews" section of docs/ARCHITECTURE.md first; follow it exactly.
+
+Add src/lib/core/reviews.ts exporting
+  reviewSchedule({ submissions, now }: { submissions: readonly Submission[]; now: string }): Record<Topic, string | null>
+returning each topic's next review day as a UTC "YYYY-MM-DD" string, or null if the topic was never observed.
+All 14 topics must be present. Pure function: no I/O, no Date.now(); use `now` only to drop future events.
+
+Rules:
+- Bucket events per topic by UTC calendar day. A submission counts for every topic in its topics array.
+- Per day and topic: any accepted submission (CF or LC) => success day. Otherwise a CF "failed" submission
+  => failure day. "unclassified" outcomes and LC non-accepts produce no event. Events after `now` are ignored.
+- First success: due = day + 1. Success on/after due: advance interval 1 -> 3 -> 7 -> 14 (cap 14),
+  due = success day + interval. At most one advance per day. Success before due: due unchanged.
+- Failure-only day: reset the progression, due = day + 1; the next success restarts at the 1-day interval.
+- Missing days never advance anything; with no further attempt the topic stays due (due may be in the past).
+
+Add tests/core/reviews.test.ts covering: the ARCH example (successes Dec 1, 2, 5 -> due Dec 2, 5, 12;
+then failure-only Dec 8 -> due Dec 9), same-day accept + fail (accept wins), several accepts on one day
+count once, early solve keeps due date, reset then success restarts at 1 day, cap at 14 after many on-time
+successes, future events ignored, UTC day boundary (23:59Z vs 00:01Z), multi-topic submissions, unsorted
+input, unobserved topics null, empty input -> 14 nulls.
+
+Touch only those two files. Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push,
+and open a PR titled "B10: Topic reviews" with "Closes #11" and a one-paragraph summary.
+```
+
+**What Codex did** Implemented a pure UTC scheduler for all 14 topics. On-time or late solves advance through 1-, 3-, 7-, and 14-day intervals, and a Codeforces failure-only day resets the progression.
+
+**What I accepted/changed** I accepted the scheduler and tests for the architecture example, early and late solves, same-day precedence, and UTC boundaries.
+
+**Result** [PR #36](https://github.com/Vijay-C-S/preppulse/pull/36) and commit [2989b98](https://github.com/Vijay-C-S/preppulse/commit/2989b98).
+
+![Entry 18 topic reviews screenshot](screenshots/18-reviews.png)
+
+**Learning** Collapsing submissions to one outcome per topic per UTC day lets an acceptance win and prevents multiple same-day solves from advancing the interval twice.
+
+## Entry 19
+
+**Date** 2026-12-13
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Astra, high.
+
+**Why this choice** B11 combines due dates, cold-start ranking, rating bands, and deterministic selection across overlapping topics.
+
+### Exact prompt
+
+```text
+Implement B11 (issue #12) on a new branch b11-plan off an up-to-date main. Read AGENTS.md and the
+"Selecting the daily practice plan" and "Cold start" sections of docs/ARCHITECTURE.md first; follow them exactly.
+
+Add src/lib/core/plan.ts exporting
+  selectPlan(input: {
+    planDay: string;                       // UTC "YYYY-MM-DD"
+    stats: readonly TopicStat[];           // nextReviewDay comes from here
+    scores: readonly WeaknessScore[];
+    cfRating: number | null;               // CF user rating, null if unrated or no profile
+    cfHistory: { complete: boolean; stale: boolean; acceptedProblemKeys: ReadonlySet<string> } | null; // null = no CF handle or unavailable
+    catalog: readonly CandidateProblem[] | null;                  // null = catalog unavailable
+  }): Pick<PracticePlan, "items" | "status" | "explanation">
+Pure: no I/O, no Date.now(), no Math.random().
+
+Rules:
+1. Prerequisites: if cfHistory is null, incomplete or stale, or catalog is null, return status "progressOnly",
+   no items, and an explanation naming what is needed (a CF handle, a complete fresh CF history, or the catalog).
+2. Eligible candidates: deduplicate the catalog by key; keep problems whose key parses as a JSON
+   [integer contestId, string index], with a non-empty url and at least one topic; drop every key in
+   acceptedProblemKeys before any ranking.
+3. Target rating: cfRating, else the median catalog rating of accepted keys found in the catalog (even count:
+   mean of the two middle values, rounded), else 800.
+4. Topic order: due topics first (nextReviewDay <= planDay), oldest due day first; then descending weakness
+   score (null last); then topic ID by ordinal string comparison. Cold start (any score has confidence "low"):
+   keep due priority, but order the rest by the starter order implementation, math, sorting, then the
+   remaining topics by ID.
+5. Rounds: band 1 is |rating - target| <= 200 (inclusive). Visit topics in order; each topic takes its best
+   unselected eligible problem tagged with it, at most one per round, until 5 items or a round adds nothing.
+   Within a topic: smallest |rating - target|, then lower rating, then numeric contestId, then ordinal index.
+   The visiting topic becomes the item's primaryTopic; at most 2 items per primaryTopic; a global selected-key
+   set across rounds and bands. If band 1 yields fewer than 3 items, widen once to <= 400, keep existing picks,
+   and fill the remaining slots by the same rules.
+6. Status: 3-5 items -> "ready". Fewer than 3 -> "short" with the real count and an explanation of the limit
+   (for example, only 2 unsolved problems within ±400 of 1400).
+7. reason: exactly one sentence per item, from the input only. Due: "DP is due today" / "DP has been due since
+   2026-12-09"; otherwise its weakness score; cold start says "starter practice". Add the problem rating and the
+   target rating. Use a small readable topic label map inside plan.ts.
+
+Add tests/core/plan.test.ts with fixed inputs covering: each progressOnly cause; solved problems filtered;
+duplicate catalog keys; exact boundaries (diff 200 in band 1, 201 only after widening, 400 in, 401 never);
+widening keeps band-1 picks; target fallbacks (CF rating, median odd and even, 800); due ordering and
+weakness ties (null last, ID tie-break); cold-start starter order; within-topic tie-breaks incl. contestId
+numeric (2 < 10) and index ordinal; multi-tag problem picked once with the visiting topic as primary; the
+two-per-topic cap; ready with 5, short with 2 and 0; one non-empty sentence per item; a shuffled catalog gives
+an identical plan.
+
+Touch only those two files. Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push,
+and open a PR titled "B11: Daily practice selection" with "Closes #12" and a one-paragraph summary.
+```
+
+**What Codex did** Built a selector for up to five unsolved Codeforces problems, using review dates, weakness scores, and a starter topic order when confidence is low. It explains each pick and reports when the plan is short or progress-only.
+
+**What I accepted/changed** I accepted the selector and fixed-input tests for rating boundaries, solved exclusions, topic caps, and stable ordering with a shuffled catalog.
+
+**Result** [PR #37](https://github.com/Vijay-C-S/preppulse/pull/37) and commit [b8b6038](https://github.com/Vijay-C-S/preppulse/commit/b8b6038).
+
+![Entry 19 daily practice selection screenshot](screenshots/19-plan.png)
+
+**Learning** Widening the rating band only when fewer than three problems fit keeps a usable plan near the target rating. Stable tie-breakers keep catalog order from changing the result.
+
+## Entry 20
+
+**Date** 2026-12-14
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, medium.
+
+**Why this choice** B12 connects the existing source adapters and core functions through a shared analysis entry point.
+
+### Exact prompt
+
+```text
+Implement B12 (issue #13) on a new branch b12-analyze off an up-to-date main. Read AGENTS.md and the
+"Clock and test boundary" section and the system overview of docs/ARCHITECTURE.md first.
+
+Add src/lib/analyze.ts exporting
+  analyze({ cfHandle, lcHandle, asOf }, deps = defaultDeps): Promise<AnalysisResult>
+where deps = { fetchCodeforcesUser, fetchCodeforcesCatalog, fetchLeetCodeProfile } (the real adapters by
+default, injectable for tests). asOf is the caller's single ISO instant; never call Date.now() here.
+Define and export AnalysisResult in analyze.ts: PracticePlan & { asOf: string; sources: { cf: SourceSummary; lc: SourceSummary } },
+where SourceSummary = { status: "ok" | "partial" | "unavailable" | "notConfigured"; fetchedAt: string | null; issues: SourceIssue[] }.
+
+Behavior:
+- Trimmed empty or missing handle = not configured (no fetch). Throw if neither handle is given.
+- Run the CF user, CF catalog (only with a CF handle) and LC profile fetches concurrently. If an adapter
+  throws, turn it into "unavailable" with an upstream issue so the other platform still works.
+- planDay = UTC date of asOf. Merge CF history submissions and LC recentSubmissions, dedupe by source + id,
+  drop events after asOf.
+- Build 14 TopicStats in TOPICS order: cfSolved = cfSolvedByTopic when CF history is present (ok or stale),
+  else null; lcSolved = lcSolvedByTopic(topicCounts) when present, else null; cfJudged/cfFailed count CF
+  accepted+failed / failed submissions per topic; lastSolveDay = latest UTC day of an accepted tagged
+  submission on either platform; nextReviewDay from reviewSchedule.
+- scoreTopics with cfHistoryComplete = history.complete and observedTaggedJudged = distinct submissions with
+  topics and outcome accepted or failed, across both platforms.
+- selectPlan with cfRating = profile rating or null; cfHistory = null when no handle or no history, with
+  stale = true when the CF result has a history "stale" issue; catalog = catalog problems (a stale catalog
+  still counts) or null.
+- Return the PracticePlan fields plus asOf and both source summaries.
+
+Add tests/analyze.test.ts with fake adapters only (no network): both sources ok -> ready plan; CF unavailable
+-> LC progress shown and progressOnly asking for CF; LC unavailable -> CF plan still produced; LC-only;
+stale CF history -> counts shown but progressOnly; stale catalog still plans; adapter that throws; neither
+handle throws; dedupe across repeated submissions; events after asOf ignored; planDay at a UTC midnight
+boundary; the same inputs give the same result.
+
+Touch only those two files. Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push,
+and open a PR titled "B12: Compose shared analysis" with "Closes #13" and a one-paragraph summary.
+```
+
+**What Codex did** Composed the source snapshots, topic stats, scores, reviews, and practice plan around one analysis instant. Tests use fake adapters to cover partial sources, stale data, and the UTC cutoff.
+
+**What I accepted/changed** I cut `b12-analyze` from main before B11 was merged, so TypeScript could not find `./core/plan` on that branch. I merged #37, rebased `b12-analyze` onto main, re-ran lint, TypeScript, and tests, and opened PR #38.
+
+**Result** [PR #38](https://github.com/Vijay-C-S/preppulse/pull/38) and commit [6026ba4](https://github.com/Vijay-C-S/preppulse/commit/6026ba4).
+
+![Entry 20 shared analysis screenshot](screenshots/20-analyze.png)
+
+**Learning** Merge a dependency PR before branching the task that imports it.
+
+## Entry 21
+
+**Date** 2026-12-16
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, low.
+
+**Why this choice** B13 is a thin HTTP wrapper around the shared analyzer.
+
+### Exact prompt
+
+```text
+Implement B13 (issue #14) on a new branch b13-route off an up-to-date main. Read AGENTS.md and the
+"Components and request flow" section of docs/ARCHITECTURE.md first.
+
+Add src/app/api/analyze/route.ts with a POST handler:
+- Body is JSON { cfHandle?: string, lcHandle?: string }. Invalid JSON, a non-object body, or a handle that is
+  present but not a string -> HTTP 400 with { error: string }. Trim both; empty after trimming = not given.
+  Neither handle -> 400. Reject handles longer than 64 chars or with characters outside [A-Za-z0-9_.-] -> 400.
+- Take one instant (new Date().toISOString()) in the handler only and pass it as asOf to analyze from
+  src/lib/analyze.ts. Return 200 with the AnalysisResult as JSON. Make sure nothing in the response is a
+  Set or Map (convert if needed) so the JSON is complete.
+- If analyze throws unexpectedly -> 502 with { error } and no stack trace.
+- Export `export const dynamic = "force-dynamic"` so Vercel never caches it.
+
+Add tests/app/analyze-route.test.ts that mocks src/lib/analyze (no network): valid both handles -> 200 and
+analyze called once with trimmed handles and an ISO asOf; LC-only; whitespace-only both -> 400; invalid JSON
+-> 400; non-string handle -> 400; bad characters / too long -> 400; analyze throws -> 502.
+
+Run npm run lint, npx tsc --noEmit and npm test; all must pass. Commit, push, and open a PR titled
+"B13: Expose the analysis route" with "Closes #14" and a one-paragraph summary.
+```
+
+**What Codex did** Added a dynamic `POST /api/analyze` route that trims and validates handles, calls the analyzer with one UTC timestamp, and returns its result. Invalid requests get a 400 and unexpected analysis failures get a generic 502.
+
+**What I accepted/changed** I accepted the route and mocked tests for normalized handles, invalid input, and analyzer failures.
+
+**Result** [PR #39](https://github.com/Vijay-C-S/preppulse/pull/39) and commit [2ef17aa](https://github.com/Vijay-C-S/preppulse/commit/2ef17aa).
+
+![Entry 21 analysis route screenshot](screenshots/21-route.png)
+
+**Learning** Mocking the analyzer lets route tests verify HTTP behavior and argument forwarding without live upstream calls.
+
+## Entry 22
+
+**Date** 2026-12-16
+
+**Stage** Build
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, medium.
+
+**Why this choice** I combined B14 and B15 in one PR to recover schedule because the handle form and results share the same dashboard.
+
+### Exact prompt
+
+```text
+Implement B14 and B15 (issues #15 and #16) together on a new branch b14-ui off an up-to-date main. Read
+AGENTS.md, the B14/B15 entries in docs/TASKS.md, and the "Components and request flow" and "Selecting the
+daily practice plan" sections of docs/ARCHITECTURE.md first. Keep the existing dark slate/teal look.
+
+Make src/app/page.tsx render a client component (src/app/components/) that:
+- Has Codeforces and LeetCode handle inputs, saved to and restored from localStorage key "preppulse.handles"
+  (ignore unreadable or malformed stored values). Submit POSTs { cfHandle, lcHandle } to /api/analyze;
+  disable the button and show a loading state while waiting; show the route's { error } for 400/502 and a
+  generic message for network failure.
+- Shows one status line per source (ok / partial / unavailable / not configured) with its issues in plain
+  words and the snapshot age from fetchedAt relative to the result's asOf (e.g. "updated 3 h ago").
+- Shows topic progress for all 14 topics: CF solved, LC solved ("—" when null), weakness score with a
+  "low confidence" label when confidence is low, and next review day when set.
+- Shows the daily plan: for each item a link to problem.url (new tab, rel="noopener noreferrer"), problem
+  name, rating, topics, primary topic and the reason. For status "short" or "progressOnly", show the plan's
+  explanation prominently instead of hiding it.
+Accessible: labelled inputs, buttons with text, aria-live on loading/error. Works on a phone width.
+
+Put the pure logic (parse/serialize stored handles, snapshot age text, source status text, issue text,
+score formatting) in src/app/components/view.ts and test it in tests/app/view.test.ts, including malformed
+localStorage values, null fetchedAt, minutes/hours/days boundaries and every source status. No network in tests.
+
+Run npm run lint, npx tsc --noEmit, npm test and npm run build; all must pass. Commit, push, and open one PR
+titled "B14-B15: Handle form, progress and daily plan UI" with "Closes #15" and "Closes #16" and a
+one-paragraph summary.
+```
+
+**What Codex did** Built the dashboard with browser-saved handles, source status and snapshot age, progress across all 14 topics, and daily practice recommendations. Added network-free tests for saved handles and display formatting.
+
+**What I accepted/changed** I accepted the combined dashboard, ran the production build, and opened the app in a desktop browser. Codex reported that it had not tested the layout in a phone browser.
+
+**Result** [PR #40](https://github.com/Vijay-C-S/preppulse/pull/40) and commit [5230a23](https://github.com/Vijay-C-S/preppulse/commit/5230a23).
+
+![Entry 22 dashboard Codex report screenshot](screenshots/22-ui-codex.png)
+
+![Entry 22 dashboard build screenshot](screenshots/23-ui-build.png)
+
+![Entry 22 dashboard app screenshot](screenshots/24-ui-app.png)
+
+**Learning** Build output and formatting tests leave responsive layout to be checked in a browser at phone width.
+
 ## Entry template
 
 - Date:
