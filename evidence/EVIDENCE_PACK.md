@@ -1166,6 +1166,156 @@ one-paragraph summary.
 
 **Learning** Build output and formatting tests leave responsive layout to be checked in a browser at phone width.
 
+## Entry 23
+
+**Date** 2026-12-21
+
+**Stage** Deploy
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, low (smoke test + README only).
+
+**Why this choice** I imported the repository in the Vercel dashboard before the prompt using the default Next.js preset with no environment variables. D1 needed production smoke tests and a README update.
+
+### Exact prompt
+
+```text
+Branch d1-deploy from an up-to-date main. PrepPulse is now deployed on Vercel at https://preppulse-orcin-ten.vercel.app.
+
+Smoke-test the deployment with curl and report the raw results:
+1. GET / returns 200 and the HTML contains "PrepPulse".
+2. POST /api/analyze with {"cfHandle":"tourist","lcHandle":"lee215"} returns 200; report each source's
+   status, the plan status and the number of plan items, and the response time.
+3. POST /api/analyze with invalid JSON returns 400.
+4. POST /api/analyze with an unknown Codeforces handle returns 200 with that source marked unknownHandle.
+Check src/app/api/analyze/route.ts for the exact request field names before calling it.
+
+If any check fails, stop and report the failure with the response body. Do not change code.
+
+If all pass, update README.md only: replace the "Live demo" placeholder with the URL and mark Deploy as
+done in the lifecycle table. Run npm run lint, npx tsc --noEmit and npm test. Commit "docs: record
+Vercel deployment", push, and open a PR titled "D1: Deploy to Vercel" with "Closes #20" and the
+smoke-test results in the description.
+```
+
+**What Codex did** Codex smoke-tested the live Vercel deployment with curl, added the live link to the README, and marked Deploy as done.
+
+**What I accepted/changed** I accepted the README update and the four production results recorded in PR #41.
+
+**Result** [PR #41](https://github.com/Vijay-C-S/preppulse/pull/41) and commit [e4f3cca](https://github.com/Vijay-C-S/preppulse/commit/e4f3cca).
+
+| Request | HTTP | curl time_total | Observed result |
+| --- | --- | --- | --- |
+| `GET /` | 200 | 1.002767 s | HTML contains `PrepPulse`. |
+| `POST /api/analyze` with `{"cfHandle":"tourist","lcHandle":"lee215"}` | 200 | 6.324962 s | Codeforces `ok`, LeetCode `ok`, plan `ready`, 5 items. |
+| `POST /api/analyze` with malformed JSON (`{`) | 400 | 0.390098 s | `{"error":"Body must be valid JSON."}` |
+| `POST /api/analyze` with `{"cfHandle":"NoSuchCF_72d9480a"}` | 200 | 0.504223 s | Codeforces `{"status":"unavailable","fetchedAt":null,"issues":[{"scope":"profile","code":"unknownHandle"}]}` |
+
+![Entry 23 Vercel smoke test screenshot](screenshots/25-vercel.png)
+
+**Learning** Checking the response body as well as the HTTP status verified that an unknown handle was reported as unavailable inside a successful response.
+
+## Entry 24
+
+**Date** 2026-12-22
+
+**Stage** Automate
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, medium.
+
+**Why this choice** I combined A2 and A3 in one PR because the daily digest CLI calls the Telegram notifier and both can be tested together.
+
+### Exact prompt
+
+```text
+Branch a2-digest from an up-to-date main. Implement issues #22 (Telegram notifier) and #23 (daily digest
+CLI) in one PR. Read docs/ARCHITECTURE.md ("Components and request flow" and "Fetching, caching and
+failures") and src/lib/analyze.ts first.
+
+1. src/lib/notify/telegram.ts
+   - formatDigest(result: AnalysisResult): string. Pure. Plain text (no parse_mode), under Telegram's
+     4096-character limit. Header with the plan day. If status is "ready" or "short": one numbered line
+     per item with the problem name, rating, Codeforces link and its reason. Otherwise the plan
+     explanation. Always end with one line per configured source: its status and, if not ok, its issue
+     codes. Skip notConfigured sources.
+   - sendTelegram({ token, chatId, text }, fetchImpl = fetch): Promise<"accepted" | "rejected" |
+     "unconfirmed">. POST https://api.telegram.org/bot<token>/sendMessage with a 10-second timeout
+     (AbortSignal.timeout). "accepted" only for HTTP 200 with JSON ok: true; "rejected" for any
+     response with ok: false or a 4xx/5xx status; "unconfirmed" for a timeout, network error or
+     unparseable body (never retry, to avoid a duplicate message). Never include the token or chat
+     id in thrown errors or return values.
+2. scripts/daily-digest.ts
+   - export async function runDigest(env, deps = { analyze, sendTelegram, now: () => new Date() })
+     returning an exit code. Read CF_HANDLE, LC_HANDLE, TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID from env.
+     Missing Telegram config or both handles missing -> log which variable names are missing and
+     return 2 without calling analyze. Take one instant (now().toISOString()), call analyze once,
+     format, send once. Log one redacted line: plan day, plan status, item count, each source's
+     status, delivery result. Return 0 for accepted, 1 otherwise.
+   - When run directly, call runDigest(process.env) and set process.exitCode.
+   - Add tsx as a devDependency and an npm script "digest": "tsx scripts/daily-digest.ts".
+3. Tests (Vitest, mocked fetch and deps, no network):
+   tests/notify/telegram.test.ts: ready plan with links and reasons, progressOnly shows explanation,
+   partial and unavailable sources list issue codes, notConfigured skipped, length under 4096;
+   accepted / ok:false / HTTP 500 / timeout / bad JSON; token and chat id never appear in a returned
+   value or error message.
+   tests/scripts/daily-digest.test.ts: missing config returns 2 without analyze; one analyze and one
+   send with one asOf; exit 0 on accepted, 1 on rejected and unconfirmed; logs never contain the
+   token or chat id.
+4. Keep .env.example as placeholders only (it already lists the four variables; fix it if not).
+
+Touch only these files plus package.json and package-lock.json. Run npm run lint, npx tsc --noEmit and
+npm test; all must pass. Commit, push and open a PR titled "A2-A3: Telegram notifier and daily digest"
+with "Closes #22" and "Closes #23" and a one-paragraph summary.
+```
+
+**What Codex did** Codex added a plain-text Telegram formatter and an `npm run digest` CLI that reuses shared analysis, attempts delivery once with a ten-second timeout, and reports the outcome through redacted logs and exit codes. Mocked tests covered formatting, configuration, delivery outcomes, and credential redaction.
+
+**What I accepted/changed** I accepted the combined PR and verified Telegram delivery with a live local run.
+
+**Result** [PR #42](https://github.com/Vijay-C-S/preppulse/pull/42) and commit [69c1ccb](https://github.com/Vijay-C-S/preppulse/commit/69c1ccb). The live local run returned `planDay=2026-12-22 status=ready items=5 cf=ok lc=ok delivery=accepted` and exited with code 0.
+
+![Entry 24 live local digest run screenshot](screenshots/26-digest.png)
+
+**Learning** A redacted status line and exit code make it possible to confirm delivery without exposing Telegram credentials.
+
+## Entry 25
+
+**Date** 2026-12-22
+
+**Stage** Automate
+
+**Surface, model, effort** Codex CLI, GPT 6.2 Sol, low.
+
+**Why this choice** A4 reused the existing digest CLI and needed a GitHub Actions workflow plus README instructions for setup and manual runs.
+
+### Exact prompt
+
+```text
+Branch a4-schedule from an up-to-date main. Implement issue #24.
+
+Add .github/workflows/daily-digest.yml:
+- on: schedule once a day at 02:30 UTC (08:00 IST) and workflow_dispatch.
+- permissions: contents: read. concurrency: group daily-digest, cancel-in-progress: false.
+- One job, ubuntu-latest, timeout-minutes 10: checkout, setup-node 22 with npm cache, npm ci,
+  npm run digest. Map the four secrets (TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID, CF_HANDLE, LC_HANDLE)
+  into the env of that step only.
+Add a "Daily digest" section to README.md: what it sends, the four secrets to set, how to run it
+manually (Actions tab -> Daily digest -> Run workflow, or gh workflow run daily-digest.yml), and mark
+Automate as done in the lifecycle table.
+
+Touch only those two files. Run npm run lint, npx tsc --noEmit and npm test. Commit, push and open a PR
+titled "A4: Schedule the daily digest" with "Closes #24". After it is merged I will trigger it manually.
+```
+
+**What Codex did** Codex added a workflow scheduled for 02:30 UTC (08:00 IST) with manual dispatch, read-only contents permission, and a concurrency group. It wired repository secrets into the digest step and documented setup and manual runs in the README.
+
+**What I accepted/changed** I accepted the workflow and verified it with the first manual run after it landed on main.
+
+**Result** [PR #43](https://github.com/Vijay-C-S/preppulse/pull/43) and commit [91de351](https://github.com/Vijay-C-S/preppulse/commit/91de351). The first manual run succeeded in 40 s with `delivery=accepted`. [Actions run 50953753596](https://github.com/Vijay-C-S/preppulse/actions/runs/50953753596)
+
+![Entry 25 first manual digest workflow run screenshot](screenshots/27-digest-action.png)
+
+**Learning** Manual dispatch verified that the workflow could read the configured secrets and deliver the digest before the next scheduled run.
+
 ## Entry template
 
 - Date:
