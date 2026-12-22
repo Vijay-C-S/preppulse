@@ -40,6 +40,21 @@ npm start
 
 `npm start` serves the production build.
 
+## Daily digest
+
+GitHub Actions sends the daily practice plan to Telegram at 02:30 UTC (08:00 IST). The message includes recommended problems and reviews based on public Codeforces and LeetCode progress.
+
+In the repository, go to **Settings → Secrets and variables → Actions** and add these repository secrets:
+
+- `TELEGRAM_BOT_TOKEN` — token for the Telegram bot.
+- `TELEGRAM_CHAT_ID` — ID of the chat that receives the digest.
+- `CF_HANDLE` — public Codeforces handle.
+- `LC_HANDLE` — public LeetCode handle.
+
+Set both handles to include both platforms. One handle is enough for a single-platform digest.
+
+To run it manually, open **Actions → Daily digest → Run workflow**, or run `gh workflow run daily-digest.yml` from the repository.
+
 ## How Codex was used
 
 | Stage | Work and evidence |
@@ -51,4 +66,4 @@ npm start
 | Review | Pending |
 | Debug | Pending |
 | Deploy | Done |
-| Automate | Pending |
+| Automate | Done |
