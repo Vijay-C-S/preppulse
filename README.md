@@ -17,7 +17,7 @@ Students preparing for placements often return to familiar problems while topics
 
 ## Live demo
 
-The Vercel demo link will appear here after deployment.
+[PrepPulse on Vercel](https://preppulse-orcin-ten.vercel.app)
 
 ## Run locally
 
@@ -50,5 +50,5 @@ npm start
 | Test | Pending |
 | Review | Pending |
 | Debug | Pending |
-| Deploy | Pending |
+| Deploy | Done |
 | Automate | Pending |
