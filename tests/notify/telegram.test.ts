@@ -31,13 +31,34 @@ const ready: AnalysisResult = {
 describe("formatDigest", () => {
   it.each(["ready", "short"] as const)("lists the %s plan with ratings, links and reasons", status => {
     const items = status === "ready" ? ready.items : [item];
-    expect(formatDigest({ ...ready, status, items }).split("\n")).toEqual([
+    const explanation = "Only one unsolved problem fits.";
+    expect(formatDigest({ ...ready, status, items, explanation }).split("\n")).toEqual([
       "PrepPulse daily plan · 2026-12-22",
+      ...(status === "short" ? [explanation] : []),
       ...items.map((_, index) =>
         `${index + 1}. Practice problem (800) ${item.problem.url} — Math is due today.`,
       ),
       "Codeforces: ok",
     ]);
+  });
+
+  it("explains a short plan with zero problems", () => {
+    const explanation = "No unsolved problems fit.";
+    expect(formatDigest({ ...ready, status: "short", items: [], explanation }).split("\n")).toEqual([
+      "PrepPulse daily plan · 2026-12-22",
+      explanation,
+      "Codeforces: ok",
+    ]);
+  });
+
+  it("fits a long short-plan explanation alongside problem links and the footer", () => {
+    const explanation = "Only one problem fits. " + "🧩".repeat(4096);
+    const items = [{ ...item, reason: "Practice math. ".repeat(4096) }];
+    const digest = formatDigest({ ...ready, status: "short", items, explanation });
+    expect(digest.length).toBeLessThan(4096);
+    expect(digest.split("\n")[1]).toMatch(/^Only one problem fits\..*…$/u);
+    expect(digest.split("\n")[2]).toContain(item.problem.url);
+    expect(digest.endsWith("Codeforces: ok")).toBe(true);
   });
 
   it("explains progress-only plans and lists issues for configured sources", () => {
@@ -105,7 +126,10 @@ describe("sendTelegram", () => {
   it.each([
     [200, JSON.stringify({ ok: false, description: message.token }), "rejected"],
     [429, JSON.stringify({ ok: true }), "rejected"],
-    [500, message.chatId, "rejected"],
+    [500, JSON.stringify({ ok: false }), "rejected"],
+    [500, message.chatId, "unconfirmed"],
+    [502, JSON.stringify({ ok: true }), "unconfirmed"],
+    [503, JSON.stringify({}), "unconfirmed"],
     [200, `${message.token} ${message.chatId}`, "unconfirmed"],
     [201, JSON.stringify({ ok: true }), "unconfirmed"],
   ])("classifies HTTP %s with body %s as %s", async (status, body, expected) => {

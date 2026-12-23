@@ -3,6 +3,7 @@ import type { AnalysisResult } from "../analyze";
 const maxDigestLength = 4095;
 
 function shorten(text: string, limit: number): string {
+  if (limit <= 0) return "";
   if (text.length <= limit) return text;
   // Don't leave half of a surrogate pair immediately before the ellipsis.
   return text.slice(0, limit - 1).replace(/[\uD800-\uDBFF]$/, "") + "…";
@@ -21,8 +22,12 @@ export function formatDigest(result: AnalysisResult): string {
 
   let body: string;
   if (result.status === "ready" || result.status === "short") {
-    const lineBudget = Math.floor((bodyBudget - result.items.length + 1) / Math.max(1, result.items.length));
-    body = result.items.map(({ problem, reason }, index) => {
+    const explanation = result.status === "short"
+      ? shorten(result.explanation, result.items.length ? Math.floor(bodyBudget / 2) : bodyBudget)
+      : "";
+    const itemsBudget = bodyBudget - (explanation ? explanation.length + 1 : 0);
+    const lineBudget = Math.floor((itemsBudget - result.items.length + 1) / Math.max(1, result.items.length));
+    const items = result.items.map(({ problem, reason }, index) => {
       const prefix = `${index + 1}. `;
       const rating = ` (${problem.rating}) `;
       const separator = " — ";
@@ -31,6 +36,7 @@ export function formatDigest(result: AnalysisResult): string {
       const detail = shorten(reason.replace(/\s+/g, " ").trim(), textBudget - name.length);
       return `${prefix}${name}${rating}${problem.url}${separator}${detail}`;
     }).join("\n");
+    body = [explanation, shorten(items, itemsBudget)].filter(Boolean).join("\n");
   } else {
     body = shorten(result.explanation, bodyBudget);
   }
@@ -51,7 +57,7 @@ export async function sendTelegram(
       signal: AbortSignal.timeout(10_000),
       redirect: "manual",
     });
-    if (response.status >= 400 && response.status < 600) return "rejected";
+    if (response.status >= 400 && response.status < 500) return "rejected";
 
     const body: unknown = await response.json();
     if (typeof body === "object" && body !== null && "ok" in body) {
