@@ -94,19 +94,18 @@ async function request(query: string, variables: Record<string, string | number>
   }
 }
 
-function parseTopicCounts(matchedUser: unknown): LcProfilePayload["topicCounts"] | undefined {
+function parseTopicCounts(matchedUser: unknown): LcProfilePayload["topicCounts"] | null | undefined {
   if (!isRecord(matchedUser) || !isRecord(matchedUser.tagProblemCounts)) return;
   const { advanced, intermediate, fundamental } = matchedUser.tagProblemCounts;
   if (!Array.isArray(advanced) || !Array.isArray(intermediate) || !Array.isArray(fundamental)) return;
 
   const counts = new Map<string, number>();
   for (const row of [...advanced, ...intermediate, ...fundamental]) {
-    if (!isRecord(row)) continue;
+    if (!isRecord(row)) return null;
     const { tagSlug, problemsSolved } = row;
-    if (typeof tagSlug === "string" && tagSlug.trim() && typeof problemsSolved === "number" &&
-      Number.isSafeInteger(problemsSolved) && problemsSolved >= 0) {
-      counts.set(tagSlug, problemsSolved);
-    }
+    if (typeof tagSlug !== "string" || !tagSlug.trim() || typeof problemsSolved !== "number" ||
+      !Number.isSafeInteger(problemsSolved) || problemsSolved < 0) return null;
+    counts.set(tagSlug, problemsSolved);
   }
   return Object.fromEntries(counts);
 }
@@ -149,14 +148,15 @@ async function refresh(handle: string): Promise<Snapshot> {
   }
 
   const data = isRecord(body) && isRecord(body.data) ? body.data : {};
-  const topicCounts = parseTopicCounts(data.matchedUser);
   const recentSubmissions = parseRecentSubmissions(data.recentAcSubmissionList);
   const issues = new Map<SourceIssue["scope"], SourceIssue>();
   for (const { path } of errors) {
     const field = Array.isArray(path) ? path[0] : undefined;
     const scope = field === "matchedUser" ? "topicCounts" : field === "recentAcSubmissionList" ? "recent" : "profile";
-    issues.set(scope, { scope, code: "upstream" });
+    issues.set(scope, { scope, code: scope === "topicCounts" ? "incomplete" : "upstream" });
   }
+  const topicCounts = issues.has("topicCounts") ? undefined : parseTopicCounts(data.matchedUser);
+  if (topicCounts === null) issues.set("topicCounts", { scope: "topicCounts", code: "incomplete" });
 
   if (topicCounts && recentSubmissions && issues.size === 0) {
     return { data: { topicCounts, recentSubmissions }, fetchedAt: new Date().toISOString() };
