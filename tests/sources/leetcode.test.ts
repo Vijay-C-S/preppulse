@@ -72,11 +72,14 @@ test("fetches both fields in one POST and merges all three tag groups", async ()
 });
 
 test.each([
-  { field: "matchedUser", scope: "topicCounts", data: { recentSubmissions: [accepted] } },
-  { field: "recentAcSubmissionList", scope: "recent", data: { topicCounts: { graph: 3, "hash-table": 5, array: 12 } } },
-])("keeps the other field when $field has a GraphQL error", async ({ field, scope, data }) => {
+  { field: "matchedUser", scope: "topicCounts", code: "incomplete", data: { recentSubmissions: [accepted] } },
+  {
+    field: "recentAcSubmissionList", scope: "recent", code: "upstream",
+    data: { topicCounts: { graph: 3, "hash-table": 5, array: 12 } },
+  },
+])("keeps the other field when $field has a GraphQL error", async ({ field, scope, code, data }) => {
   fetchMock.mockResolvedValueOnce(Response.json({
-    data: { matchedUser, recentAcSubmissionList: [recent], [field]: null },
+    data: { matchedUser, recentAcSubmissionList: field === "matchedUser" ? [recent] : null },
     errors: [{ message: "Field failed", path: [field] }],
   }));
   if (field === "matchedUser") fetchMock.mockResolvedValueOnce(question());
@@ -85,7 +88,34 @@ test.each([
     status: "partial",
     data,
     fetchedAt: new Date(startTime).toISOString(),
-    issues: [{ scope, code: "upstream" }],
+    issues: [{ scope, code }],
+  });
+});
+
+test.each([
+  null,
+  { tagSlug: " ", problemsSolved: 1 },
+  { tagSlug: "graph", problemsSolved: "1" },
+  { tagSlug: "graph", problemsSolved: -1 },
+  { tagSlug: "graph", problemsSolved: 1.5 },
+])("omits all counts when one topic row is malformed (%j)", async (row) => {
+  fetchMock.mockResolvedValueOnce(Response.json({
+    data: {
+      matchedUser: {
+        tagProblemCounts: {
+          ...matchedUser.tagProblemCounts,
+          fundamental: [...matchedUser.tagProblemCounts.fundamental, row],
+        },
+      },
+      recentAcSubmissionList: [recent],
+    },
+  })).mockResolvedValueOnce(question("array"));
+
+  expect(await fetchLeetCodeProfile("lee215")).toEqual({
+    status: "partial",
+    data: { recentSubmissions: [{ ...accepted, topics: ["implementation"] }] },
+    fetchedAt: new Date(startTime).toISOString(),
+    issues: [{ scope: "topicCounts", code: "incomplete" }],
   });
 });
 
@@ -212,7 +242,7 @@ test("coalesces concurrent calls and caches by normalized handle", async () => {
 
 test("fills only missing fields from the last good snapshot until its maximum age", async () => {
   fetchMock.mockResolvedValueOnce(success()).mockResolvedValueOnce(question("array")).mockResolvedValueOnce(Response.json({
-    data: { matchedUser: null, recentAcSubmissionList: [] },
+    data: { matchedUser, recentAcSubmissionList: [] },
     errors: [{ message: "Field failed", path: ["matchedUser", "tagProblemCounts"] }],
   })).mockRejectedValue(new Error("Network failed"));
   const snapshot = await fetchLeetCodeProfile("lee215");
@@ -222,7 +252,7 @@ test("fills only missing fields from the last good snapshot until its maximum ag
     data: { topicCounts: snapshot.data?.topicCounts, recentSubmissions: [] },
     fetchedAt: new Date(startTime).toISOString(),
     issues: [
-      { scope: "topicCounts", code: "upstream" },
+      { scope: "topicCounts", code: "incomplete" },
       { scope: "topicCounts", code: "stale", ageMs: USER_SNAPSHOT_TTL_MS },
     ],
   });

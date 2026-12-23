@@ -1,4 +1,4 @@
-import type { SourceSummary } from "../../lib/analyze";
+import type { AnalysisResult, SourceSummary } from "../../lib/analyze";
 import type { SourceIssue } from "../../lib/types";
 
 export type Handles = { cfHandle: string; lcHandle: string };
@@ -41,6 +41,16 @@ const sourceStatuses: Record<SourceSummary["status"], string> = {
 
 export function sourceStatusText(status: SourceSummary["status"]): string {
   return sourceStatuses[status];
+}
+
+export function analysisSummary({ items, sources }: Pick<AnalysisResult, "items" | "sources">): string {
+  const count = items.length;
+  const sentences = ["Analysis complete.", `${count} practice ${count === 1 ? "problem" : "problems"}.`];
+  for (const [name, { status }] of [["Codeforces", sources.cf], ["LeetCode", sources.lc]] as const) {
+    if (status === "unavailable") sentences.push(`${name} unavailable.`);
+    if (status === "partial") sentences.push(`${name} data is partial.`);
+  }
+  return sentences.join(" ");
 }
 
 const issueScopes: Record<SourceIssue["scope"], string> = {

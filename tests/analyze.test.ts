@@ -117,6 +117,26 @@ describe("analyze", () => {
     expect(result.status).toBe("progressOnly");
   });
 
+  it.each([false, true])("uses LeetCode recency with incomplete counts and stale fallback %s", async (stale) => {
+    const { deps } = fakeAdapters();
+    vi.spyOn(deps, "fetchLeetCodeProfile").mockResolvedValue({
+      status: "partial",
+      data: { recentSubmissions: [lcSolve], ...(stale ? { topicCounts: { array: 4 } } : {}) },
+      fetchedAt,
+      issues: [
+        { scope: "topicCounts", code: "incomplete" },
+        ...(stale ? [{ scope: "topicCounts", code: "stale" } as const] : []),
+      ],
+    });
+    const result = await analyze({ lcHandle: input.lcHandle, asOf }, deps);
+
+    expect(result.stats[0]).toMatchObject({
+      lcSolved: stale ? 4 : null, lastSolveDay: "2026-12-13", nextReviewDay: "2026-12-14",
+    });
+    expect(result.scores[0]).toMatchObject({ deficit: stale ? 0 : null, recency: 1 / 14 });
+    if (!stale) expect(result.stats.every(stat => stat.lcSolved === null)).toBe(true);
+  });
+
   it("shows stale Codeforces history counts and returns progress only", async () => {
     const { deps, user } = fakeAdapters();
     const issue = { scope: "history", code: "stale" } as const;
