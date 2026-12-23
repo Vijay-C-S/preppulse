@@ -120,15 +120,14 @@ test("a complete empty CF history produces starter practice", async () => {
   expect(result.items[0]).toMatchObject({ primaryTopic: "math", problem: { key: '[1,"A"]' }, reason: expect.stringContaining("starter practice") });
 });
 
-test("CF exhausts both retries for each throttled request and preserves LC progress", async () => {
+test("CF retries within the shared cooldown and preserves LC progress", async () => {
   mockUpstreams({ cfStatus: 429 });
   const result = await run({ cfHandle: "coder", lcHandle: "learner" });
   const paths = fetchMock.mock.calls.map(([url]) => new URL(String(url)).pathname);
-  for (const path of ["/api/user.info", "/api/problemset.problems"]) {
-    expect(paths.filter(request => request === path)).toHaveLength(3);
-  }
+  expect(paths.filter(request => request === "/api/user.info")).toHaveLength(2);
+  expect(paths.filter(request => request === "/api/problemset.problems")).toHaveLength(2);
   expect(result).toMatchObject({ status: "progressOnly", items: [], sources: {
-    cf: { status: "unavailable", issues: expect.arrayContaining([{ scope: "profile", code: "rateLimited" }]) },
+    cf: { status: "unavailable", issues: expect.arrayContaining([expect.objectContaining({ scope: "profile", code: "rateLimited" })]) },
     lc: { status: "ok" },
   } });
   expectLcProgress(result);
@@ -139,6 +138,52 @@ test("LC throttling preserves the fresh CF plan", async () => {
   const result = await run({ cfHandle: "coder", lcHandle: "learner" });
   expect(result.sources.lc).toMatchObject({ status: "unavailable", issues: [{ scope: "profile", code: "rateLimited" }] });
   expectFreshPlan(result);
+});
+
+test("a ten-minute CF cooldown returns LC progress immediately", async () => {
+  mockUpstreams();
+  const healthy = fetchMock.getMockImplementation()!;
+  const throttled = vi.fn(() => new Response(null, { status: 429, headers: { "Retry-After": "600" } }));
+  fetchMock.mockImplementation(async (url, init) =>
+    String(url).startsWith("https://codeforces.com/") ? throttled() : healthy(url, init));
+
+  const result = await run({ cfHandle: "coder", lcHandle: "learner" });
+  expect(Date.now()).toBe(Date.parse(asOf));
+  expect(throttled).toHaveBeenCalledTimes(1);
+  const retryAt = new Date(Date.parse(asOf) + 600_000).toISOString();
+  expect(result.sources.cf.issues).toEqual([
+    { scope: "profile", code: "rateLimited", retryAt },
+    { scope: "catalog", code: "rateLimited", retryAt },
+  ]);
+  expectLcProgress(result);
+});
+
+test("twenty hanging LC tag lookups return CF progress within eight seconds", async () => {
+  mockUpstreams();
+  const healthy = fetchMock.getMockImplementation()!;
+  const signals: AbortSignal[] = [];
+  fetchMock.mockImplementation(async (url, init) => {
+    if (!String(url).includes("leetcode.com")) return healthy(url, init);
+    if (JSON.parse(String(init?.body)).variables.titleSlug) {
+      const signal = init!.signal!;
+      signals.push(signal);
+      return new Promise<Response>((_, reject) => signal.addEventListener("abort", () => reject(signal.reason)));
+    }
+    const body = await (await healthy(url, init)).json();
+    body.data.recentAcSubmissionList = Array.from({ length: 20 }, (_, i) => ({
+      id: String(i), titleSlug: `problem-${i}`, timestamp: String(solveTime),
+    }));
+    return Response.json(body);
+  });
+
+  const result = await run({ cfHandle: "coder", lcHandle: "learner" });
+  expect(Date.now() - Date.parse(asOf)).toBe(8_000);
+  expect(signals).toHaveLength(1);
+  expect(signals[0].aborted).toBe(true);
+  expectCfProgress(result);
+  expectFreshPlan(result);
+  expect(result.sources.lc.issues).toEqual([{ scope: "tags", code: "timeout" }]);
+  expect(result.stats.find(row => row.topic === "trees")?.lcSolved).toBe(7);
 });
 
 test("a failed refresh after expiry keeps cached progress and suppresses the plan", async () => {

@@ -56,11 +56,10 @@ test("applies cooldown to pending requests and puts retries at the back of the q
 });
 
 test.each([
-  ["75", 75_000],
+  ["20", 20_000],
   [new Date(startTime + 10_000).toUTCString(), 10_000],
   ["0", 2_000],
   ["-1", 2_000],
-  ["2147484", 2_147_484_000],
 ])("honors Retry-After %s while enforcing start spacing", async (retryAfter, delayMs) => {
   const schedule = createCodeforcesLimiter({ now: Date.now, sleep });
   const starts: number[] = [];
@@ -77,19 +76,21 @@ test.each([
   await expect(request).resolves.toBe("retried");
 });
 
-test("doubles the fallback delay up to 60 seconds and resets it after success", async () => {
+test("counts backoff across retries against one deadline and resets it after success", async () => {
   const schedule = createCodeforcesLimiter({ now: Date.now, sleep, maxRetries: 8 });
   const starts: number[] = [];
-  const request = schedule(async () => {
+  const request = expect(schedule(async () => {
     starts.push(elapsed());
-    if (starts.length <= 8) {
-      throw new CodeforcesThrottleError();
-    }
-  });
+    throw new CodeforcesThrottleError();
+  })).rejects.toMatchObject({ retryAt: new Date(startTime + 30_000).toISOString() });
 
   await vi.runAllTimersAsync();
   await request;
-  expect(starts).toEqual([0, 2_000, 6_000, 14_000, 30_000, 62_000, 122_000, 182_000, 242_000]);
+  expect(starts).toEqual([0, 2_000, 6_000, 14_000]);
+  expect(elapsed()).toBe(14_000);
+  const duringCooldown = schedule(async () => elapsed());
+  await vi.runAllTimersAsync();
+  expect(await duringCooldown).toBe(30_000);
 
   const nextStarts: number[] = [];
   const next = schedule(async () => {
@@ -101,7 +102,21 @@ test("doubles the fallback delay up to 60 seconds and resets it after success", 
 
   await vi.runAllTimersAsync();
   await next;
-  expect(nextStarts).toEqual([244_000, 246_000]);
+  expect(nextStarts).toEqual([32_000, 34_000]);
+});
+
+test("expires queued work even while the preceding request is still running", async () => {
+  const schedule = createCodeforcesLimiter();
+  const busy = schedule(() => sleep(25_000));
+  const queued = vi.fn();
+  const expired = expect(schedule(queued)).rejects.toMatchObject({
+    retryAt: new Date(startTime + 20_000).toISOString(),
+  });
+  await vi.advanceTimersByTimeAsync(20_000);
+  await expired;
+  await vi.runAllTimersAsync();
+  await busy;
+  expect(queued).not.toHaveBeenCalled();
 });
 
 test("stops retrying at the retry limit and preserves the final cooldown", async () => {

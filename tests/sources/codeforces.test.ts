@@ -289,6 +289,25 @@ test("reports upstream failure after the seven-day stale window", async () => {
   });
 });
 
+test("a long cooldown keeps the eligible stale catalog and applies to later calls", async () => {
+  fetchMock.mockResolvedValueOnce(catalog(problem))
+    .mockResolvedValueOnce(new Response(null, { status: 429, headers: { "Retry-After": "600" } }));
+  const fresh = await fetchCodeforcesCatalog();
+  await vi.advanceTimersByTimeAsync(CF_CATALOG_TTL_MS);
+  const retryAt = new Date(Date.now() + 600_000).toISOString();
+  expect(await fetchCodeforcesCatalog()).toEqual({
+    ...fresh, status: "partial", issues: [
+      { scope: "catalog", code: "rateLimited", retryAt },
+      { scope: "catalog", code: "stale", ageMs: CF_CATALOG_TTL_MS },
+    ],
+  });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await fetchCodeforcesUser("tourist")).toMatchObject({
+    status: "unavailable", issues: [{ scope: "profile", code: "rateLimited", retryAt }],
+  });
+  expect(fetchMock).toHaveBeenCalledTimes(2);
+});
+
 test("omits unrated problems from a mixed catalog", async () => {
   fetchMock.mockResolvedValueOnce(catalog(problem, { ...problem, index: "B", rating: undefined }));
   expect(await fetchCodeforcesCatalog()).toMatchObject({
