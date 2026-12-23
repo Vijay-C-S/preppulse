@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import type { AnalysisResult } from "../../lib/analyze";
 import type { Topic } from "../../lib/types";
 import {
-  formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText,
+  analysisSummary, formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText,
   sourceStatusText, type Handles,
 } from "./view";
 
@@ -180,6 +180,7 @@ export function Dashboard() {
         <div aria-live="polite" aria-atomic="true">
           {loading && <p className="mt-3 text-sm text-slate-300">Analyzing progress…</p>}
           {error && <p className="mt-3 wrap-anywhere text-sm text-rose-300">{error}</p>}
+          {result && <p className="sr-only">{analysisSummary(result)}</p>}
         </div>
       </form>
       {result && <Analysis result={result} />}

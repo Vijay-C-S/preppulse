@@ -1,9 +1,29 @@
 import { describe, expect, it } from "vitest";
 import {
-  formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText, sourceStatusText,
+  analysisSummary, formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText, sourceStatusText,
 } from "../../src/app/components/view";
 import type { SourceSummary } from "../../src/lib/analyze";
-import type { SourceIssue } from "../../src/lib/types";
+import type { PlanItem, SourceIssue } from "../../src/lib/types";
+
+const practiceItem: PlanItem = {
+  problem: { key: "cf:1:A", name: "Practice", url: "https://codeforces.com/problemset/problem/1/A", rating: 1000, topics: ["math"] },
+  primaryTopic: "math",
+  reason: "Math is due today.",
+};
+
+it.each([
+  [3, "ok", "unavailable", "Analysis complete. 3 practice problems. LeetCode unavailable."],
+  [1, "partial", "notConfigured", "Analysis complete. 1 practice problem. Codeforces data is partial."],
+  [0, "unavailable", "partial", "Analysis complete. 0 practice problems. Codeforces unavailable. LeetCode data is partial."],
+] as const)("summarizes a result with %i practice problems", (count, cf, lc, expected) => {
+  expect(analysisSummary({
+    items: Array.from({ length: count }, () => practiceItem),
+    sources: {
+      cf: { status: cf, fetchedAt: null, issues: [] },
+      lc: { status: lc, fetchedAt: null, issues: [] },
+    },
+  })).toBe(expected);
+});
 
 describe("stored handles", () => {
   it("round-trips the handle strings", () => {
