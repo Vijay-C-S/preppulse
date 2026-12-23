@@ -189,3 +189,11 @@ test("shuffling a catalog with conflicting copies and overlapping topics gives t
   expect(result.items.map(item => item.problem.key)).toEqual([shared.key, other.key, wide.key]);
   expect(plan([wide, other, copy, shared])).toEqual(result);
 });
+
+test("breaks ties between equally rated, named and linked copies by their topic lists", () => {
+  const dp = problem(1, "dp");
+  const math = { ...dp, topics: ["math"] as Topic[] };
+  for (const catalog of [[math, dp], [dp, math]]) {
+    expect(plan(catalog).items.map(item => item.problem)).toEqual([dp]);
+  }
+});

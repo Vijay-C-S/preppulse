@@ -75,6 +75,14 @@ test("orders unsorted events by UTC day across midnight", () => {
   expect(reviewSchedule({ submissions, now }).dp).toBe("2026-12-05");
 });
 
+test.each([
+  ["2024-02-29T00:30:00+01:00", "2024-02-29"],
+  ["2024-02-29T23:59:59Z", "2024-03-01"],
+  ["2026-12-31T19:00:00-04:00", "2027-01-01"],
+])("schedules the next UTC day after %s", (submittedAt, due) => {
+  expect(reviewSchedule({ submissions: [submission("fixture", { submittedAt })], now: submittedAt }).dp).toBe(due);
+});
+
 test("attributes a solve to every tagged topic and leaves unobserved topics null", () => {
   const submissions = [
     submission("2026-12-01", { source: "lc", topics: ["trees", "math"] }),

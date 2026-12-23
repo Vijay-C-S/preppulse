@@ -189,6 +189,16 @@ test("skips malformed recent rows", async () => {
   expect(await fetchLeetCodeProfile("lee215")).toMatchObject({ status: "ok", data: { recentSubmissions: [accepted] } });
 });
 
+test("preserves counts when recent activity is an object instead of a list", async () => {
+  fetchMock.mockResolvedValueOnce(Response.json({ data: { matchedUser, recentAcSubmissionList: recent } }));
+  expect(await fetchLeetCodeProfile("lee215")).toEqual({
+    status: "partial",
+    fetchedAt: new Date(startTime).toISOString(),
+    data: { topicCounts: { graph: 3, "hash-table": 5, array: 12 } },
+    issues: [{ scope: "recent", code: "hiddenOrMissing" }],
+  });
+});
+
 test("coalesces concurrent calls and caches by normalized handle", async () => {
   fetchMock.mockResolvedValueOnce(success()).mockResolvedValueOnce(question("array"));
   const first = fetchLeetCodeProfile(" Lee215 ");
@@ -280,6 +290,7 @@ test.each([
   ["HTTP error", () => new Response(null, { status: 503 })],
   ["invalid JSON", () => new Response("<html>Request failed</html>")],
   ["null question", () => Response.json({ data: { question: null } })],
+  ["malformed tag", () => Response.json({ data: { question: { topicTags: [{ slug: 42 }] } } })],
 ] as const)("keeps the other activity and retries after a tag lookup returns %s", async (_name, failure) => {
   const other = { ...recent, id: "43", titleSlug: "valid-anagram" };
   const taggedOther = { ...accepted, id: "43", problemKey: "valid-anagram", topics: ["strings"] };
