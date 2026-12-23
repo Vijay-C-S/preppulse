@@ -18,8 +18,8 @@ const accepted = { id: 1, problem: solved, creationTimeSeconds: solveTime, verdi
 const fetchMock = vi.fn<typeof fetch>();
 let analyze: typeof import("../../src/lib/analyze").analyze;
 
-function mockUpstreams({ history = [accepted], historyStatus = 200, cfStatus = 200, lcStatus = 200 }: {
-  history?: unknown[]; historyStatus?: number; cfStatus?: number; lcStatus?: number;
+function mockUpstreams({ history = [accepted], problems = catalog, historyStatus = 200, cfStatus = 200, lcStatus = 200 }: {
+  history?: unknown[]; problems?: unknown[]; historyStatus?: number; cfStatus?: number; lcStatus?: number;
 } = {}) {
   fetchMock.mockImplementation(async (input, init) => {
     const url = new URL(String(input));
@@ -41,7 +41,7 @@ function mockUpstreams({ history = [accepted], historyStatus = 200, cfStatus = 2
       switch (url.pathname) {
         case "/api/user.info": return ok([{ handle: "coder" }]);
         case "/api/user.status": return historyStatus === 200 ? ok(history) : new Response(null, { status: historyStatus });
-        case "/api/problemset.problems": return ok({ problems: catalog });
+        case "/api/problemset.problems": return ok({ problems });
       }
     }
     throw new Error(`Unexpected fetch URL ${url}`);
@@ -67,6 +67,27 @@ async function run(handles: { cfHandle?: string; lcHandle?: string }) {
   await vi.runAllTimersAsync();
   return pending;
 }
+
+test.each([[211, 212], [212, 211]])("a Cowboys solve in %i excludes its copy in %i", async (submitted, listed) => {
+  const cowboys = { ...problem(submitted, "math"), index: "C", name: "Cowboys" };
+  const unrelated = { ...cowboys, contestId: 999 };
+  mockUpstreams({
+    history: [{ ...accepted, problem: cowboys }],
+    problems: [{ ...cowboys, contestId: listed }, unrelated],
+  });
+
+  const result = await run({ cfHandle: "coder" });
+  expect(result.items.map(item => item.problem.key)).toEqual(['[999,"C"]']);
+});
+
+test("a listed unrated solve leaves a same-title neighbour eligible", async () => {
+  const easy = { ...problem(505, "math"), name: "Same title", rating: undefined };
+  const hard = { ...problem(506, "math"), name: easy.name, index: "E" };
+  mockUpstreams({ history: [{ ...accepted, problem: easy }], problems: [easy, hard] });
+
+  const result = await run({ cfHandle: "coder" });
+  expect(result.items.map(item => item.problem.key)).toEqual(['[506,"E"]']);
+});
 
 function expectFreshPlan(result: AnalysisResult) {
   expect(result.status).toBe("ready");
