@@ -3,6 +3,8 @@ import type { LcProfilePayload, SourceIssue, SourceResult, Submission, Topic } f
 import { LC_PROBLEM_TOPICS_TTL_MS, sourceCache, USER_SNAPSHOT_MAX_AGE_MS, USER_SNAPSHOT_TTL_MS } from "./cache";
 
 const TIMEOUT_MS = 10_000;
+const TAG_BUDGET_MS = 8_000;
+const RECENT_LIMIT = 20;
 const INITIAL_BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 60_000;
 const PROFILE_QUERY = `
@@ -66,18 +68,16 @@ function throttle(header: string | null): RefreshFailure {
   return failure;
 }
 
-async function request(query: string, variables: Record<string, string | number>): Promise<unknown> {
+async function request(query: string, variables: Record<string, string | number>, signal: AbortSignal): Promise<unknown> {
   if (cooldown && Date.now() < cooldown.until) throw cooldown.failure;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     const response = await fetch("https://leetcode.com/graphql", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ query, variables }),
       cache: "no-store",
-      signal: controller.signal,
+      signal,
     });
     if (response.status === 429) throw throttle(response.headers.get("Retry-After"));
     if (!response.ok) throw new Error("LeetCode request failed");
@@ -89,10 +89,8 @@ async function request(query: string, variables: Record<string, string | number>
     return body;
   } catch (error) {
     if (error instanceof RefreshFailure) throw error;
-    const aborted = controller.signal.aborted || (error instanceof Error && error.name === "AbortError");
+    const aborted = signal.aborted || (error instanceof Error && error.name === "AbortError");
     throw new RefreshFailure([{ scope: "profile", code: aborted ? "timeout" : "upstream" }]);
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -141,7 +139,10 @@ function parseRecentSubmissions(rows: unknown): Submission[] | undefined {
 }
 
 async function refresh(handle: string): Promise<Snapshot> {
-  const body = await request(PROFILE_QUERY, { username: handle, limit: 20 });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const body = await request(PROFILE_QUERY, { username: handle, limit: RECENT_LIMIT }, controller.signal)
+    .finally(() => clearTimeout(timer));
   const errors = isRecord(body) && Array.isArray(body.errors) ? body.errors.filter(isRecord) : [];
   if (errors.some(({ message }) => typeof message === "string" && /\buser does not exist\b/i.test(message))) {
     throw new RefreshFailure([{ scope: "profile", code: "unknownHandle" }]);
@@ -205,8 +206,8 @@ async function readProfile(handle: string): Promise<SourceResult<LcProfilePayloa
   }
 }
 
-async function fetchQuestionTopics(titleSlug: string): Promise<Topic[]> {
-  const body = await request(QUESTION_QUERY, { titleSlug });
+async function fetchQuestionTopics(titleSlug: string, signal: AbortSignal): Promise<Topic[]> {
+  const body = await request(QUESTION_QUERY, { titleSlug }, signal);
   const data = isRecord(body) && isRecord(body.data) ? body.data : {};
   const tags = isRecord(data.question) ? data.question.topicTags : undefined;
   if ((isRecord(body) && Array.isArray(body.errors) && body.errors.length > 0) || !Array.isArray(tags)) {
@@ -230,20 +231,36 @@ export async function fetchLeetCodeProfile(handle: string): Promise<SourceResult
   const { recentSubmissions } = profile.data;
   const topicsBySlug = new Map<string, Topic[]>();
   let tagIssue: SourceIssue | undefined;
-  for (const { problemKey } of recentSubmissions) {
-    if (topicsBySlug.has(problemKey)) continue;
-    try {
-      const topics = await sourceCache.getOrRefresh(
-        `lc:question:v1:${problemKey}`,
-        LC_PROBLEM_TOPICS_TTL_MS,
-        () => fetchQuestionTopics(problemKey),
-      );
-      topicsBySlug.set(problemKey, topics);
-    } catch (error) {
-      if (!(error instanceof RefreshFailure)) throw error;
-      tagIssue ??= { ...error.issues[0], scope: "tags" };
-      topicsBySlug.set(problemKey, []);
+  const controller = new AbortController();
+  const deadline = Date.now() + TAG_BUDGET_MS;
+  const timeoutIssue = { scope: "tags", code: "timeout" } as const;
+  const timer = setTimeout(() => controller.abort(), TAG_BUDGET_MS);
+  // A coalesced lookup may belong to another batch with a later deadline.
+  const timeout = new Promise<never>((_, reject) => controller.signal.addEventListener("abort",
+    () => reject(new RefreshFailure([timeoutIssue])), { once: true }));
+  try {
+    const slugs = new Set(recentSubmissions.map(({ problemKey }) => problemKey));
+    for (const slug of [...slugs].slice(0, RECENT_LIMIT)) {
+      if (Date.now() >= deadline) {
+        tagIssue = timeoutIssue;
+        break;
+      }
+      try {
+        const lookup = sourceCache.getOrRefresh(
+          `lc:question:v1:${slug}`, LC_PROBLEM_TOPICS_TTL_MS, () => fetchQuestionTopics(slug, controller.signal),
+        );
+        topicsBySlug.set(slug, await Promise.race([lookup, timeout]));
+      } catch (error) {
+        if (!(error instanceof RefreshFailure)) throw error;
+        if (controller.signal.aborted) {
+          tagIssue = timeoutIssue;
+          break;
+        }
+        tagIssue ??= { ...error.issues[0], scope: "tags" };
+      }
     }
+  } finally {
+    clearTimeout(timer);
   }
 
   const submissions = recentSubmissions.map((submission) => ({

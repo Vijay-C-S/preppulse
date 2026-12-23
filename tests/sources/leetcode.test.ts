@@ -338,17 +338,33 @@ test("uses the shared cooldown for tag requests and reports one tags issue", asy
   expect(requestedSlugs()).toEqual(["two-sum", "two-sum", "valid-anagram"]);
 });
 
-test("reports a tag request timeout while retaining the profile", async () => {
-  fetchMock.mockResolvedValueOnce(success())
+test("keeps completed tags cached when the remaining batch times out", async () => {
+  const other = { ...recent, id: "43", titleSlug: "other" };
+  fetchMock.mockResolvedValueOnce(success([recent, other]))
+    .mockImplementationOnce(() => new Promise(resolve => setTimeout(() => resolve(question("array")), 6_000)))
     .mockImplementationOnce((_input, init) => new Promise((_resolve, reject) => {
       init?.signal?.addEventListener("abort", () => reject(init.signal?.reason), { once: true });
     }));
   const result = fetchLeetCodeProfile("lee215");
-  await vi.advanceTimersByTimeAsync(10_000);
+  await vi.advanceTimersByTimeAsync(8_000);
 
   expect(await result).toMatchObject({
     status: "partial",
-    data: { recentSubmissions: [accepted] },
+    data: { recentSubmissions: [
+      { ...accepted, topics: ["implementation"] }, { ...accepted, id: "43", problemKey: "other" },
+    ] },
     issues: [{ scope: "tags", code: "timeout" }],
   });
+  fetchMock.mockResolvedValueOnce(question("math"));
+  expect((await fetchLeetCodeProfile("lee215")).status).toBe("ok");
+  expect(requestedSlugs()).toEqual(["two-sum", "other", "other"]);
+});
+
+test("caps enrichment at twenty distinct slugs even for an oversized recent list", async () => {
+  const rows = Array.from({ length: 21 }, (_, i) => ({ ...recent, id: String(i), titleSlug: `q-${i}` }));
+  fetchMock.mockResolvedValueOnce(success([rows[0], ...rows])).mockImplementation(async () => question("math"));
+  const result = await fetchLeetCodeProfile("lee215");
+  expect(requestedSlugs()).toEqual(rows.slice(0, 20).map(row => row.titleSlug));
+  expect(result.data?.recentSubmissions).toHaveLength(22);
+  expect(result.data?.recentSubmissions?.at(-1)?.topics).toEqual([]);
 });

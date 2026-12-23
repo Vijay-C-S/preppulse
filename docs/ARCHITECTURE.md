@@ -130,6 +130,10 @@ Reconstruct each topic's schedule from observed events ordered by UTC day. Group
 
 ## Fetching, caching and failures
 
+Each Codeforces request has 20 seconds from enqueueing to start its last attempt, including time spent behind other requests and waiting to retry. If the next permitted start falls beyond that deadline, the limiter immediately returns a scoped `rateLimited` issue with `retryAt`. Later requests observe the full cooldown, and eligible stale snapshots remain available.
+
+After reading the LeetCode profile, the adapter gives tag lookups for up to 20 distinct recent problem slugs a shared eight-second deadline. At expiry it aborts the active lookup and returns a `tags` timeout issue alongside the counts and submissions. Completed lookups still supply topics and remain cached.
+
 | Cache entry | Key | Fresh TTL | On expiry |
 | --- | --- | --- | --- |
 | Public user snapshot | Platform, normalized handle, schema version | 15 minutes | Refresh the user snapshot. Show last good progress for up to 24 hours with age and a stale issue. |

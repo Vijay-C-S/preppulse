@@ -143,9 +143,9 @@ function parseHistory(rows: unknown[]): CfHistoryPayload {
   return { complete, submissions, acceptedProblemKeys };
 }
 
-function requestIssue(error: unknown, scope: "profile" | "history"): SourceIssue {
+function requestIssue(error: unknown, scope: "profile" | "history" | "catalog"): SourceIssue {
   if (error instanceof RefreshFailure) return error.issue;
-  if (error instanceof CodeforcesThrottleError) return { scope, code: "rateLimited" };
+  if (error instanceof CodeforcesThrottleError) return { scope, code: "rateLimited", retryAt: error.retryAt };
   return { scope, code: "upstream" };
 }
 
@@ -239,15 +239,16 @@ export async function fetchCodeforcesCatalog(): Promise<CatalogResult> {
   try {
     const snapshot = await sourceCache.getOrRefresh(CATALOG_KEY, CF_CATALOG_TTL_MS, refreshCatalog);
     return { status: "ok", ...snapshot };
-  } catch {
+  } catch (error) {
+    const issue = requestIssue(error, "catalog");
     const stale = sourceCache.getLastGood<CatalogSnapshot>(CATALOG_KEY);
     if (stale && stale.ageMs <= CF_CATALOG_MAX_AGE_MS) {
       return {
         status: "partial",
         ...stale.value,
-        issues: [{ scope: "catalog", code: "stale", ageMs: stale.ageMs }],
+        issues: [...(issue.code === "rateLimited" ? [issue] : []), { scope: "catalog", code: "stale", ageMs: stale.ageMs }],
       };
     }
-    return { status: "unavailable", data: null, issues: [{ scope: "catalog", code: "upstream" }] };
+    return { status: "unavailable", data: null, issues: [issue] };
   }
 }
