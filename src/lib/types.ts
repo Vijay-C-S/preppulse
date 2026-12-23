@@ -47,6 +47,7 @@ export type Submission = {
   source: Platform;
   id: string;
   problemKey: string;
+  problemName?: string;
   /** ISO 8601 UTC instant. */
   submittedAt: string;
   outcome: "accepted" | "failed" | "unclassified";
@@ -107,4 +108,6 @@ export type LcProfilePayload = {
 
 export type CfCatalogPayload = {
   problems: CandidateProblem[];
+  /** Includes keys for unrated entries that cannot be recommended. */
+  listedKeys?: ReadonlySet<string>;
 };

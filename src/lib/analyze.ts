@@ -1,3 +1,4 @@
+import { acceptedCatalogKeys } from "./core/codeforces-problems";
 import { selectPlan } from "./core/plan";
 import { reviewSchedule } from "./core/reviews";
 import { cfSolvedByTopic, lcSolvedByTopic } from "./core/topics";
@@ -82,14 +83,12 @@ export async function analyze(
     nextReviewDay: reviews[topic],
   }));
   const statsByTopic = new Map(stats.map(stat => [stat.topic, stat]));
-  const acceptedProblemKeys = new Set<string>();
   let observedTaggedJudged = 0;
   for (const submission of submissions) {
-    const { source, outcome, topics, submittedAt, problemKey } = submission;
+    const { source, outcome, topics, submittedAt } = submission;
     if (outcome === "unclassified") continue;
     if (topics.length) observedTaggedJudged++;
     const solveDay = outcome === "accepted" ? new Date(submittedAt).toISOString().slice(0, 10) : null;
-    if (source === "cf" && solveDay) acceptedProblemKeys.add(problemKey);
     for (const topic of new Set(topics)) {
       const stat = statsByTopic.get(topic)!;
       if (source === "cf") {
@@ -107,6 +106,7 @@ export async function analyze(
     cfHistoryComplete,
     observedTaggedJudged,
   });
+  const catalog = cfCatalog?.data?.problems ?? null;
   const plan = selectPlan({
     planDay,
     stats,
@@ -115,9 +115,9 @@ export async function analyze(
     cfHistory: history ? {
       complete: history.complete,
       stale: sources.cf.issues.some(issue => issue.scope === "history" && issue.code === "stale"),
-      acceptedProblemKeys,
+      acceptedProblemKeys: acceptedCatalogKeys(submissions, catalog ?? [], cfCatalog?.data?.listedKeys),
     } : null,
-    catalog: cfCatalog?.data?.problems ?? null,
+    catalog,
   });
   return { ...plan, planDay, stats, scores, asOf, sources };
 }

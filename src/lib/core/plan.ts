@@ -1,3 +1,4 @@
+import { parseKey } from "./codeforces-problems";
 import {
   TOPICS, type CandidateProblem, type PlanItem, type PracticePlan, type Topic,
   type TopicStat, type WeaknessScore,
@@ -22,17 +23,6 @@ const starterOrder = new Map<Topic, number>([["implementation", 0], ["math", 1],
 
 function ordinal(a: string, b: string) {
   return a < b ? -1 : a > b ? 1 : 0;
-}
-
-function parseKey(key: string) {
-  try {
-    const parts: unknown = JSON.parse(key);
-    if (Array.isArray(parts) && parts.length === 2 && Number.isInteger(parts[0]) && typeof parts[1] === "string") {
-      return { contestId: parts[0] as number, index: parts[1] };
-    }
-  } catch {
-    // Ignore malformed keys without discarding the rest of the catalog.
-  }
 }
 
 function medianOrDefault(ratings: number[]) {
