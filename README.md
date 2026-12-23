@@ -10,10 +10,10 @@ Students preparing for placements often return to familiar problems while topics
 
 ## Features
 
-- [ ] Read public progress from Codeforces and LeetCode.
-- [ ] Identify weak and neglected topics across both platforms.
-- [ ] Build a daily practice plan with spaced repetition.
-- [ ] Send the plan in a daily Telegram digest.
+- [x] Read public progress from Codeforces and LeetCode.
+- [x] Identify weak and neglected topics across both platforms.
+- [x] Build a daily practice plan with spaced repetition.
+- [x] Send the plan in a daily Telegram digest.
 
 ## Live demo
 
@@ -28,12 +28,13 @@ npm install
 npm run dev
 ```
 
-Open [localhost:3000](http://localhost:3000) to view the starter page.
+Open [localhost:3000](http://localhost:3000) to view the app.
 
 ```sh
 npm run lint
 npm run typecheck
 npm test
+npm run test:coverage
 npm run build
 npm start
 ```
@@ -61,9 +62,9 @@ To run it manually, open **Actions → Daily digest → Run workflow**, or run `
 | --- | --- |
 | Understand | [Problem definition and v1 scope](docs/PROBLEM.md) · [Data source feasibility](docs/DATA_SOURCES.md) · [Evidence entry 01](evidence/EVIDENCE_PACK.md#entry-01). |
 | Plan | [V1 architecture](docs/ARCHITECTURE.md) · [Architecture decisions](docs/DECISIONS.md) · [Task checklist](docs/TASKS.md) · [Repository layout and engineering rules](AGENTS.md). |
-| Build | Pending |
-| Test | Pending |
-| Review | Pending |
-| Debug | Pending |
-| Deploy | Done |
-| Automate | Done |
+| Build | Scaffold, platform adapters, core logic and dashboard, in [evidence entries 07](evidence/EVIDENCE_PACK.md#entry-07) to 22, except CI in entry 08 and research in entry 10 · [Evidence entry 21](evidence/EVIDENCE_PACK.md#entry-21) · [Evidence entry 22](evidence/EVIDENCE_PACK.md#entry-22) · [PR #39](https://github.com/Vijay-C-S/preppulse/pull/39) · [PR #40](https://github.com/Vijay-C-S/preppulse/pull/40). |
+| Test | Core coverage and analysis scenarios · [Evidence entry 26](evidence/EVIDENCE_PACK.md#entry-26) · [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44). |
+| Review | GitHub PR review and read-only app review · [Evidence entry 27](evidence/EVIDENCE_PACK.md#entry-27) · [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44) · [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45) · [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46) · [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47). |
+| Debug | Source deadlines, solved-problem filtering, and review fixes · [Evidence entry 28](evidence/EVIDENCE_PACK.md#entry-28) · [Evidence entry 29](evidence/EVIDENCE_PACK.md#entry-29) · [Evidence entry 30](evidence/EVIDENCE_PACK.md#entry-30) · [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45) · [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46) · [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47). |
+| Deploy | Vercel deployment and production smoke tests · [Evidence entry 23](evidence/EVIDENCE_PACK.md#entry-23) · [PR #41](https://github.com/Vijay-C-S/preppulse/pull/41). |
+| Automate | Telegram digest and daily GitHub Actions schedule · [Evidence entry 24](evidence/EVIDENCE_PACK.md#entry-24) · [Evidence entry 25](evidence/EVIDENCE_PACK.md#entry-25) · [PR #42](https://github.com/Vijay-C-S/preppulse/pull/42) · [PR #43](https://github.com/Vijay-C-S/preppulse/pull/43). |

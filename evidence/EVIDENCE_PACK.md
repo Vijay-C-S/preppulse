@@ -1316,6 +1316,246 @@ titled "A4: Schedule the daily digest" with "Closes #24". After it is merged I w
 
 **Learning** Manual dispatch verified that the workflow could read the configured secrets and deliver the digest before the next scheduled run.
 
+## Entry 26
+
+**Date** 2026-12-23
+
+**Stage** Test
+
+**Surface, model, effort** Codex CLI (interactive), GPT 6.2 Astra, high.
+
+**Why this choice** T1 and T2 needed reasoning about coverage gaps and how the source adapters, cache, limiter, and planner behave together.
+
+### Exact prompt
+
+```text
+Branch t1-tests from an up-to-date main. Implement issues #17 and #18 in one PR.
+
+T1, coverage (#17)
+- Add @vitest/coverage-v8 matching the installed Vitest major and minor version, and an npm script
+  "test:coverage": "vitest run --coverage". Configure v8 coverage for src/lib/**/*.ts with a text report.
+  Set thresholds for src/lib/core/**: 100 lines and functions, 95 branches.
+- Run it and inspect every function in src/lib/core. Line coverage there is already 100%, so do not add
+  tests that only repeat covered lines. Look for behaviour that is executed but not asserted: UTC date
+  boundaries (including a leap day and year end), missing data, and deterministic ties. Add tests with
+  fixed fixtures only where you find a real gap. Also cover the untested error branches in
+  src/lib/sources: malformed catalog, malformed LeetCode recent activity, and failed tag lookup.
+
+T2, scenarios (#18)
+- Add tests/scenarios/analysis.test.ts. Call the real analyze() with its default dependencies and mock
+  only global fetch, so adapters, cache, limiter and core all run together. Use fake timers and reset
+  modules between tests, because the cache and limiter are module-level. No real network or waiting.
+- Cover: CF only, LC only, both, cold start (a CF handle with zero submissions), Codeforces throttled
+  through all retries, and LeetCode throttled.
+- Fresh complete history: no planned problem key is among the solved keys, there are no duplicates, and
+  no primary topic appears more than twice.
+- Stale history (first fetch succeeds, the snapshot expires, the refresh fails) and incomplete history
+  (one malformed row): status is progressOnly with zero items, and usable progress is still returned.
+
+If a test exposes a product bug, do not change src/. Leave that test out, and describe the bug with
+reproduction steps in the PR so I can fix it separately. Run npm run lint, npx tsc --noEmit, npm test
+and npm run test:coverage; all must pass. Commit, push and open a PR titled
+"T1-T2: Core coverage and analysis scenarios" with "Closes #17" and "Closes #18", the coverage table
+and a one-paragraph summary.
+```
+
+**What Codex did** Codex added core coverage thresholds and 17 tests covering edge cases, source failures, and full analysis scenarios with mocked fetch.
+
+**What I accepted/changed** I accepted the combined coverage and scenario tests in PR #44.
+
+**Result** [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44) and commit [d738d49](https://github.com/Vijay-C-S/preppulse/commit/d738d49). All 272 tests passed. Core coverage reached 100% for lines and functions and 99.33% for branches.
+
+![Entry 26 coverage and test results screenshot](screenshots/28-tests.png)
+
+**Learning** Coverage thresholds measure which code ran. Scenario assertions check what the full analysis returned under source failures.
+
+## Entry 27
+
+**Date** 2026-12-23
+
+**Stage** Review
+
+**Surface, model, effort** (a) Codex code review in GitHub. (b) Headless `codex exec`, GPT 6.2 Astra, high, read-only.
+
+**Why this choice** The GitHub review checked the PR. The read-only review checked failure handling, secrets, core purity, and accessibility across the app.
+
+### Exact prompt (a)
+
+```text
+@codex review this PR for correctness, error handling, and tests that could pass while the behaviour is wrong
+```
+
+### Exact prompt (b)
+
+```text
+Review the analysis route, source cache, Codeforces limiter, LeetCode adapter, digest and dashboard
+against docs/ARCHITECTURE.md and AGENTS.md. Do not change any file.
+Check: failure handling and what the UI shows when one source is unavailable, repeated or unbounded
+upstream calls (the cache is in-process and Vercel may run several instances), secrets handling, purity
+of src/lib/core, and accessibility. For each finding give severity, file and line, reproduction steps
+and a suggested fix. Say whether any finding blocks the live deployment. Do not pad the list.
+```
+
+**What Codex did** The GitHub review reported no major issues on [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44). The same review ran on [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45), [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46), and [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47) with no major issues. The read-only review reported eight findings and a separate credential ownership note.
+
+**What I accepted/changed** Codex suggested holding the deployment. It stayed live because both high-severity findings only occur when a platform is slow or throttled, and both were fixed the same day.
+
+**Result** The read-only review findings and their outcomes were recorded as follows.
+
+| Finding | Severity | Outcome |
+| --- | --- | --- |
+| Codeforces cooldown can delay queued analyses | High | Fixed in [#45](https://github.com/Vijay-C-S/preppulse/pull/45) |
+| Sequential LeetCode tag lookups can delay a ready Codeforces plan | High | Fixed in [#45](https://github.com/Vijay-C-S/preppulse/pull/45) |
+| Cache entries are retained and failed refreshes have no retry delay | Medium | Known limit |
+| Incomplete LeetCode counts can appear as zero and affect scoring | Medium | Fixed in [#47](https://github.com/Vijay-C-S/preppulse/pull/47) |
+| Ambiguous Telegram gateway errors are reported as definite rejections | Medium | Fixed in [#47](https://github.com/Vijay-C-S/preppulse/pull/47) |
+| The dashboard does not announce completed analysis to screen readers | Medium | Fixed in [#47](https://github.com/Vijay-C-S/preppulse/pull/47) |
+| The dashboard omits the age of a stale Codeforces catalog | Low | Known limit |
+| A zero-item digest omits the plan explanation | Low | Fixed in [#47](https://github.com/Vijay-C-S/preppulse/pull/47) |
+
+The separate low-severity credential ownership note remains a known limit. The CLI reads the Telegram credentials and passes them to the notifier, while the architecture assigns that responsibility to the notifier.
+
+![Entry 27 GitHub Codex review screenshot](screenshots/29-codex-review.png)
+
+**Learning** The review found slow-source failure paths and missed the solved-problem bug in [Entry 29](#entry-29).
+
+## Entry 28
+
+**Date** 2026-12-23
+
+**Stage** Debug
+
+**Surface, model, effort** Headless `codex exec`, GPT 6.2 Astra, high.
+
+**Why this choice** Both high-severity findings involved timing across source requests, retries, or enrichment.
+
+### Exact prompt
+
+```text
+Branch fix-deadlines from an up-to-date main. Our review found that one slow platform can hold up a
+result the other platform has already returned. Fix both causes:
+
+1. Codeforces: the limiter sleeps through Retry-After and queued work has no wait deadline. Give each
+   request a maximum total wait of 20 seconds, including queueing and retries. If the next permitted
+   start is past that deadline, fail at once with a rateLimited issue carrying retryAt. Keep the
+   cooldown in force for later requests, never start expired queued work, and keep starts at least two
+   seconds apart. Eligible stale data must still be used. A throttled catalog must report rateLimited,
+   not upstream.
+2. LeetCode: tag lookups run one after another with ten seconds each, so 20 slow lookups take about
+   200 seconds. Use at most 20 distinct slugs and give all lookups together an 8-second deadline. At
+   the deadline, abort the active lookup, start no more, and return counts and submissions with a tags
+   timeout issue. Tags already fetched stay in use and cached.
+
+Write failing tests first with fake timers: a CF 429 with Retry-After 600 while LeetCode succeeds, and
+20 tag lookups that all hang while Codeforces succeeds. Both must return the healthy platform's data
+within the deadline. Update docs/ARCHITECTURE.md with the two deadlines. Do not change unrelated code.
+Run npm run lint, npx tsc --noEmit and npm run test:coverage. Commit, push and open a PR titled
+"Fix: bound slow source requests" with a one-paragraph summary.
+```
+
+**What Codex did** Codex gave Codeforces requests 20 seconds to start and set a shared eight-second deadline for LeetCode tag lookups. Fake-timer tests covered both slow-source paths.
+
+**What I accepted/changed** I accepted both deadline changes. The commit and PR were made outside the Codex run because its sandbox blocks git writes.
+
+**Result** [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45) and commit [8184250](https://github.com/Vijay-C-S/preppulse/commit/8184250). All 276 tests passed. The live check after deployment returned HTTP 200 in 6.7 s.
+
+**Learning** A timeout on each fetch leaves queueing and sequential lookups able to delay analysis unless those waits also have deadlines.
+
+## Entry 29
+
+**Date** 2026-12-23
+
+**Stage** Debug
+
+**Surface, model, effort** Headless `codex exec`, GPT 6.2 Astra, high, two turns.
+
+**Why this choice** The fix had to recognize shared problems across paired Codeforces rounds while preserving different problems with the same title.
+
+### Exact prompt (first turn)
+
+```text
+You are on branch fix-shared-problems. Work here; leave the changes uncommitted, I will commit and open the PR.
+
+Bug: PrepPulse can recommend a problem the student has already solved. Codeforces Div. 1 and Div. 2
+rounds share problems under different contest IDs. A solve is stored under the contest where it was
+submitted, but the catalog may list the same problem under the other contest, so the keys differ.
+Live example: tourist solved "Cowboys" as 211C, but the catalog lists 212C and we treat it as unsolved.
+On 23 Dec, 44 rated catalog problems were affected for that one handle.
+
+Reproduce it first with a failing test that uses a small fixture. Find the root cause, then make the
+smallest safe fix. Two different problems that happen to share a name must stay separate, so do not
+match on name alone. Keep src/lib/core free of I/O and make no extra Codeforces requests. Test the
+shared case in both directions and the same-name, unrelated-contest case. Update
+docs/ARCHITECTURE.md if the solved-problem rule changes.
+
+Do not change unrelated code. Run npm run lint, npx tsc --noEmit and npm run test:coverage. Finish by
+explaining the root cause in three sentences and showing how the new test failed before the fix.
+```
+
+### Exact prompt (second turn)
+
+```text
+I checked this fix against live Codeforces data. It needs two corrections.
+
+1. It hides different problems. Paired rounds can reuse a title: "Mr. Kitayuta's Gift" is 505A (rated 1100)
+   and 506E (rated 3000), and "Drazil and His Happy Friends" is 515B (1300) and 516E (3100). Solving the
+   easy one currently excludes the hard one. The catalog normally lists a truly shared problem once, so only
+   carry a solve to a partner contest when the solved key itself is absent from the catalog.
+2. The fixed list misses pairs such as 865/866, 541/542 and 1781/1782, and will miss every future round.
+   Paired rounds almost always have consecutive contest IDs, so also treat contest ID plus or minus one as
+   a partner, with the same exact title and the same absent-key condition. Keep the list for pairs that are
+   not consecutive, such as 1413/1434, and remove list groups that the neighbour rule already covers.
+
+Write the failing tests first: Kitayuta 505A solved with both 505A and 506E in the catalog keeps 506E, and a
+consecutive pair that is not in the list excludes the shared copy. Keep the existing Cowboys and
+unrelated-contest tests. Update docs/ARCHITECTURE.md to match. Leave the changes uncommitted. Run npm run
+lint, npx tsc --noEmit and npm run test:coverage, and tell me how the new tests failed before the change.
+```
+
+**What Codex did** Codex reproduced the paired-round bug with a test. The run on the old code reported 2 failed and 11 passed. The second fix only carries a solve across rounds when the solved key is absent from the catalog and the exact title matches in a consecutive or explicitly paired round.
+
+**What I accepted/changed** The first version passed 285 tests but was rejected after a check against live Codeforces data found that it hid different problems with the same title (505A and 506E) and missed pairs such as 865/866. I accepted the revised fix. The commits and PR were made outside the Codex run because its sandbox blocks git writes.
+
+**Result** [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46), failing-test commit [69bff99](https://github.com/Vijay-C-S/preppulse/commit/69bff99), and fix commit [6c49f7c](https://github.com/Vijay-C-S/preppulse/commit/6c49f7c). All 289 tests passed, and the revised fix excluded 82 already solved rated problems for tourist. Distant mirrors such as 1585/1591 and 886/889 remain a known limit.
+
+**Learning** Passing tests were insufficient. Checking against real data exposed the wrong assumption about matching problems by title across paired rounds.
+
+## Entry 30
+
+**Date** 2026-12-23
+
+**Stage** Debug
+
+**Surface, model, effort** Headless `codex exec`, GPT 6.2 Sol, medium.
+
+**Why this choice** Each of the four review changes was small and already specified.
+
+### Exact prompt
+
+```text
+You are on branch fix-review-findings. Work here; leave the changes uncommitted, I will commit and open the PR.
+Fix these four review findings, with tests:
+1. LeetCode topic counts: if any row is malformed or GraphQL reports an error under matchedUser, report
+   the topicCounts scope as incomplete and leave LeetCode counts out of scoring. Never show a guessed zero.
+   Keep usable recent submissions, and still use an eligible stale snapshot for the counts.
+2. Digest: a "short" plan must include result.explanation, within the message length limit.
+3. Telegram: a 5xx response is "rejected" only when its JSON body has ok: false. Otherwise it is
+   "unconfirmed", because the message may have been delivered. Never retry.
+4. Dashboard: after success, announce a short summary in the existing aria-live region, for example
+   "Analysis complete. 3 practice problems. LeetCode unavailable." Build the text in a pure, tested helper
+   in view.ts and keep the cards outside the live region.
+Do not change unrelated code. Run npm run lint, npx tsc --noEmit and npm run test:coverage. List what
+changed for each finding.
+```
+
+**What Codex did** Codex kept incomplete LeetCode counts out of scoring, included the explanation in short digests, reported ambiguous Telegram 5xx responses as unconfirmed, and announced completed dashboard analysis through the existing live region. It added tests for the fixes.
+
+**What I accepted/changed** I accepted all four fixes. The commits and PR were made outside the Codex run because its sandbox blocks git writes.
+
+**Result** [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47) and commits [c5e655a](https://github.com/Vijay-C-S/preppulse/commit/c5e655a), [3e7f2a2](https://github.com/Vijay-C-S/preppulse/commit/3e7f2a2), and [66ed931](https://github.com/Vijay-C-S/preppulse/commit/66ed931). All 304 tests passed.
+
+**Learning** Tests can check that incomplete data stays out of scoring and uncertain delivery stays unconfirmed.
+
 ## Entry template
 
 - Date:
