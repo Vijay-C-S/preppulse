@@ -62,6 +62,12 @@ test("returns null scores when all terms are missing", () => {
   }
 });
 
+test("scores a topic from failures alone when solve counts and dates are missing", () => {
+  const stats = topicStats(topic => topic === "dp" ? { cfFailed: 1, cfJudged: 4 } : {});
+  const dp = scoreTopics({ ...analysis, stats }).find(row => row.topic === "dp");
+  expect(dp).toMatchObject({ deficit: null, recency: null, failure: 0.25, score: 25 });
+});
+
 test.each([
   ["2026-04-14T23:59:00Z", 1 / 14],
   ["2026-04-01", 1],

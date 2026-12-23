@@ -302,3 +302,13 @@ test("returns an empty catalog when every problem is unrated", async () => {
     status: "ok", data: { problems: [] },
   });
 });
+
+test.each([
+  ["missing problems array", {}],
+  ["all malformed rows", { problems: [null, { ...problem, index: "" }, { ...problem, tags: [42] }] }],
+])("reports an unusable catalog for %s", async (_, result) => {
+  fetchMock.mockResolvedValueOnce(ok(result));
+  expect(await fetchCodeforcesCatalog()).toEqual({
+    status: "unavailable", data: null, issues: [{ scope: "catalog", code: "upstream" }],
+  });
+});
