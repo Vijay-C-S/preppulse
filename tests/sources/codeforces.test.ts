@@ -308,10 +308,10 @@ test("a long cooldown keeps the eligible stale catalog and applies to later call
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });
 
-test("omits unrated problems from a mixed catalog", async () => {
+test("keeps unrated catalog keys for solve matching while returning rated candidates", async () => {
   fetchMock.mockResolvedValueOnce(catalog(problem, { ...problem, index: "B", rating: undefined }));
   expect(await fetchCodeforcesCatalog()).toMatchObject({
-    status: "ok", data: { problems: [{ key: '[4,"A"]', rating: 800 }] },
+    status: "ok", data: { listedKeys: new Set(['[4,"A"]', '[4,"B"]']), problems: [{ key: '[4,"A"]', rating: 800 }] },
   });
 });
 

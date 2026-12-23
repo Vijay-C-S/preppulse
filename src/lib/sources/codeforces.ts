@@ -137,7 +137,8 @@ function parseHistory(rows: unknown[]): CfHistoryPayload {
     let outcome: Submission["outcome"] = "unclassified";
     if (verdict === "OK") outcome = "accepted";
     else if (typeof verdict === "string" && failedVerdicts.has(verdict)) outcome = "failed";
-    submissions.push({ source: "cf", id: String(id), problemKey: key, submittedAt: submittedAt.toISOString(), outcome, topics });
+    const problemName = isRecord(row.problem) && typeof row.problem.name === "string" ? row.problem.name : undefined;
+    submissions.push({ source: "cf", id: String(id), problemKey: key, problemName, submittedAt: submittedAt.toISOString(), outcome, topics });
   }
 
   return { complete, submissions, acceptedProblemKeys };
@@ -202,18 +203,18 @@ export async function fetchCodeforcesUser(handle: string): Promise<CodeforcesUse
   }
 }
 
-function parseCatalogProblem(value: unknown): CandidateProblem | null | undefined {
+function parseCatalogProblem(value: unknown): CandidateProblem | { key: string } | undefined {
   if (!isRecord(value)) return;
   const { contestId, index, name, rating, tags } = value;
   if (!isInteger(contestId) || contestId <= 0 || typeof index !== "string" || !index.trim() ||
     typeof name !== "string" || !Array.isArray(tags)) return;
   const topics = parseTopics(value);
   if (!topics) return;
-  // A valid but unrated row still counts when checking whether the response is malformed.
-  if (!isInteger(rating)) return null;
+  const key = JSON.stringify([contestId, index]);
+  if (!isInteger(rating)) return { key };
 
   return {
-    key: JSON.stringify([contestId, index]),
+    key,
     name,
     url: `https://codeforces.com/problemset/problem/${contestId}/${encodeURIComponent(index)}`,
     rating,
@@ -227,12 +228,18 @@ async function refreshCatalog(): Promise<CatalogSnapshot> {
     throw new Error("Invalid Codeforces catalog response");
   }
 
-  const parsed = result.problems.map(parseCatalogProblem);
-  if (parsed.length > 0 && parsed.every((problem) => problem === undefined)) {
+  const listedKeys = new Set<string>();
+  const problems: CandidateProblem[] = [];
+  for (const value of result.problems) {
+    const problem = parseCatalogProblem(value);
+    if (!problem) continue;
+    listedKeys.add(problem.key);
+    if ("rating" in problem) problems.push(problem);
+  }
+  if (result.problems.length > 0 && !listedKeys.size) {
     throw new Error("Codeforces catalog contained no valid problems");
   }
-  const problems = parsed.filter((problem): problem is CandidateProblem => problem != null);
-  return { data: { problems }, fetchedAt: new Date().toISOString() };
+  return { data: { problems, listedKeys }, fetchedAt: new Date().toISOString() };
 }
 
 export async function fetchCodeforcesCatalog(): Promise<CatalogResult> {
