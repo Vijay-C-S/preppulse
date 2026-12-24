@@ -1,5 +1,5 @@
 import type { AnalysisResult, SourceSummary } from "../../lib/analyze";
-import type { SourceIssue } from "../../lib/types";
+import { TOPICS, type SourceIssue, type Topic, type TopicStat, type WeaknessScore } from "../../lib/types";
 
 export type Handles = { cfHandle: string; lcHandle: string };
 
@@ -80,4 +80,16 @@ export function issueText({ scope, code }: SourceIssue): string {
 
 export function formatScore(score: number | null): string {
   return score === null ? "—" : `${Math.round(score)}/100`;
+}
+
+export function sortTopicProgress(
+  stats: readonly TopicStat[],
+  scoresByTopic: ReadonlyMap<Topic, WeaknessScore>,
+): TopicStat[] {
+  return [...stats].sort((a, b) => {
+    const aScore = scoresByTopic.get(a.topic)?.score ?? null;
+    const bScore = scoresByTopic.get(b.topic)?.score ?? null;
+    if (aScore === bScore) return TOPICS.indexOf(a.topic) - TOPICS.indexOf(b.topic);
+    return (bScore ?? -Infinity) - (aScore ?? -Infinity);
+  });
 }

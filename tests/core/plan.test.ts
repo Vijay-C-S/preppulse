@@ -106,20 +106,55 @@ test("orders overdue days before today and breaks same-day ties by weakness", ()
   const result = plan([
     problem(1, "math"), problem(2, "dp", 1300), problem(3, "graphs"), problem(4, "trees"), problem(5, "sorting"),
   ], {
-    stats: [review("trees", planDay), review("math", "2026-12-14"), review("dp", "2026-12-09"),
+    stats: [review("trees", planDay), { ...review("math", "2026-12-14"), cfSolved: 1 }, review("dp", "2026-12-09"),
       review("graphs", planDay)],
     scores: [score("dp", null), score("math", 97), score("trees", 55), score("graphs", 9), score("sorting", 99)],
   });
   expect(result.status).toBe("ready");
   expect(result.items.map(item => item.primaryTopic)).toEqual(["dp", "trees", "graphs", "sorting", "math"]);
-  expect(result.items[0].reason).toContain("DP has been due since 2026-12-09");
-  expect(result.items[1].reason).toContain("The Trees topic is due today");
-  expect(result.items[4].reason).toContain("weakness score of 97");
+  expect(result.items[0].reason).toContain("The DP topic is due for another try.");
+  expect(result.items[1].reason).toContain("The Trees topic is due for another try.");
+  expect(result.items[4].reason).toContain("Your weakness score for Math is 97/100.");
   for (const { problem, reason } of result.items) {
-    expect(reason).toMatch(/^[^.!?]+\.$/);
-    expect(reason).toContain(String(problem.rating));
-    expect(reason).toContain("target 1400");
+    expect(reason).toContain(`rated ${problem.rating} (target 1400).`);
   }
+});
+
+test.each([
+  ["2026-12-13", "today"],
+  ["2026-12-12", "yesterday"],
+  ["2026-12-11", "2 days ago"],
+  ["2026-11-30", "13 days ago"],
+  ["2026-11-29", "2 weeks ago"],
+  ["2026-10-15", "8 weeks ago"],
+  ["2026-10-14", "2 months ago"],
+  ["2026-09-02", "3 months ago"],
+])("describes a due topic last solved on %s as %s", (lastSolveDay, elapsed) => {
+  const result = plan([problem(1, "search", 800)], {
+    cfRating: 800,
+    stats: [{ ...review("search", planDay), lastSolveDay, cfSolved: 1 }],
+  });
+  expect(result.items[0].reason).toBe(
+    `You last solved a Search problem ${elapsed}, so the topic is due for review. This one is rated 800 (target 800).`,
+  );
+});
+
+test.each([
+  [0, 0, true],
+  [0, null, true],
+  [null, 0, true],
+  [null, null, false],
+  [0, 1, false],
+  [1, 0, false],
+])("uses known solved counts (%s, %s) to decide whether to explain zero solves", (cfSolved, lcSolved, zero) => {
+  const result = plan([problem(1, "graphs")], {
+    stats: [{ ...review("graphs", "2026-12-14"), cfSolved, lcSolved }],
+    scores: [score("graphs", 71.8)],
+  });
+  const explanation = zero
+    ? "No solved problems were found in the Graphs topic yet."
+    : "Your weakness score for Graphs is 72/100.";
+  expect(result.items[0].reason).toBe(`${explanation} This one is rated 1400 (target 1400).`);
 });
 
 test("with two due topics, skips an out-of-band weak topic and picks the next weakest", () => {
@@ -151,7 +186,7 @@ test("ranks unrounded scores, breaks ties by TOPICS order, and puts null below z
     scores: [score("bitwise", null), score("trees", 62.4), score("math", 62.3), score("dp", 62.3), score("strings", 0)],
   });
   expect(result.items.map(item => item.primaryTopic)).toEqual(["trees", "math", "dp", "strings", "bitwise"]);
-  expect(result.items[0].reason).toContain("weakness score of 62");
+  expect(result.items[0].reason).toContain("Your weakness score for Trees is 62/100.");
   expect(result.items[4].reason).toContain("no weakness score");
 });
 
@@ -171,11 +206,14 @@ test("one low-confidence score activates starter order, then ordinal topic IDs",
 
 test("cold starts retain due priority and use starter order on the same due day", () => {
   const result = plan([problem(1, "dp"), problem(2, "math"), problem(3, "implementation"), problem(4, "trees")], {
-    stats: [review("dp", planDay), review("math", planDay), review("trees", "2026-12-08")],
+    stats: [{ ...review("dp", planDay), lastSolveDay: "2026-12-12" },
+      review("math", planDay), review("trees", "2026-12-08")],
     scores: [score("dp", 100, "low")],
   });
   expect(result.items.map(item => item.primaryTopic)).toEqual(["trees", "math", "dp", "implementation"]);
-  expect(result.items[2].reason).toMatch(/DP is due today.*starter practice/);
+  expect(result.items[0].reason).toContain("The Trees topic is due for another try.");
+  expect(result.items[2].reason).toContain("You last solved a DP problem yesterday");
+  for (const { reason } of result.items) expect(reason).toContain("starter practice");
 });
 
 test("prefers distance, lower rating, numeric contest ID, then ordinal index", () => {

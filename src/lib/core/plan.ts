@@ -15,8 +15,8 @@ type PlanInput = {
 
 const labels: Record<Topic, string> = {
   implementation: "Implementation", math: "Math", greedy: "Greedy", dp: "DP",
-  graphs: "The Graphs topic", trees: "The Trees topic", strings: "The Strings topic", search: "Search", sorting: "Sorting",
-  "data-structures": "The Data Structures topic", "two-pointers": "The two-pointer technique", bitwise: "Bit manipulation",
+  graphs: "Graphs", trees: "Trees", strings: "Strings", search: "Search", sorting: "Sorting",
+  "data-structures": "Data Structures", "two-pointers": "Two Pointers", bitwise: "Bit Manipulation",
   combinatorics: "Combinatorics", geometry: "Geometry",
 };
 const starterOrder = new Map<Topic, number>([["implementation", 0], ["math", 1], ["sorting", 2]]);
@@ -94,16 +94,36 @@ function rankTopics({ planDay, stats, scores }: PlanInput, cold: boolean) {
   return [...firstReviews, ...topics.slice(firstReviews.length).sort(byWeakness)];
 }
 
-function reason({ topic, due, score }: TopicPriority, planDay: string, cold: boolean, rating: number, target: number) {
+function timeSinceSolve(planDay: string, lastSolveDay: string): string {
+  const days = (Date.parse(planDay) - Date.parse(lastSolveDay)) / 86_400_000;
+  if (days <= 0) return "today";
+  if (days === 1) return "yesterday";
+  if (days < 14) return `${days} days ago`;
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`;
+  return `${Math.floor(days / 30)} months ago`;
+}
+
+function reason(
+  { topic, due, score }: TopicPriority, stat: TopicStat | undefined, planDay: string,
+  cold: boolean, rating: number, target: number,
+) {
   const ratings = `rated ${rating} (target ${target}).`;
   const label = labels[topic];
   if (due) {
-    const review = due === planDay ? "is due today" : `has been due since ${due}`;
-    return `${label} ${review}, and this ${cold ? "starter practice " : ""}problem is ${ratings}`;
+    const review = stat?.lastSolveDay
+      ? `You last solved a ${label} problem ${timeSinceSolve(planDay, stat.lastSolveDay)}, so the topic is due for review.`
+      : `The ${label} topic is due for another try.`;
+    return `${review} This ${cold ? "starter practice problem" : "one"} is ${ratings}`;
   }
-  if (cold) return `${label} is part of your starter practice, and this problem is ${ratings}`;
-  const weakness = score === null ? "no weakness score yet" : `a weakness score of ${Math.round(score)}`;
-  return `${label} has ${weakness}, and this problem is ${ratings}`;
+  if (cold) return `This ${label} problem is starter practice, ${ratings}`;
+  const counts = [stat?.cfSolved, stat?.lcSolved].filter(count => count != null);
+  if (counts.length > 0 && counts.every(count => count === 0)) {
+    return `No solved problems were found in the ${label} topic yet. This one is ${ratings}`;
+  }
+  const weakness = score === null
+    ? `There is no weakness score for ${label} yet.`
+    : `Your weakness score for ${label} is ${Math.round(score)}/100.`;
+  return `${weakness} This one is ${ratings}`;
 }
 
 export function selectPlan(input: PlanInput): Pick<PracticePlan, "items" | "status" | "explanation"> {
@@ -121,6 +141,7 @@ export function selectPlan(input: PlanInput): Pick<PracticePlan, "items" | "stat
   const { candidates, target } = rankProblems(catalog, cfHistory.acceptedProblemKeys, cfRating);
   const cold = scores.some(row => row.confidence === "low");
   const topics = rankTopics(input, cold);
+  const statsByTopic = new Map(input.stats.map(stat => [stat.topic, stat]));
   const selected = new Set<string>();
   const items: PlanItem[] = [];
 
@@ -135,7 +156,10 @@ export function selectPlan(input: PlanInput): Pick<PracticePlan, "items" | "stat
         const { problem } = match;
         selected.add(problem.key);
         row.picks++;
-        items.push({ problem, primaryTopic: row.topic, reason: reason(row, planDay, cold, problem.rating, target) });
+        items.push({
+          problem, primaryTopic: row.topic,
+          reason: reason(row, statsByTopic.get(row.topic), planDay, cold, problem.rating, target),
+        });
         if (items.length === 5) return;
       }
       if (items.length === before) return;
