@@ -10,6 +10,54 @@
 | Plan ([Entry 05, Run A](#run-a--architecture-design)) | Codex CLI | GPT 6.2 Astra | High | Architecture decisions are expensive to change later and the scoring formula needs careful reasoning, so I upshifted to the strong model at high effort. | [`a8bf13e`](https://github.com/Vijay-C-S/preppulse/commit/a8bf13e) |
 | Plan ([Entry 05, Run B](#run-b--infrastructure-simplification)) | Codex CLI | GPT 6.2 Astra | Medium | The direction is decided, but the change spans two documents and must stay consistent, so the strong model at medium. High isn't needed because I'm not asking it to design anything new. | [`2eaf74d`](https://github.com/Vijay-C-S/preppulse/commit/2eaf74d) |
 | Plan ([Entry 06](#entry-06)) | Codex CLI | GPT 6.2 Sol | Low | Turning a finished design into a checklist is mechanical, so low effort is enough. | [`0eb8213`](https://github.com/Vijay-C-S/preppulse/commit/0eb8213) |
+| Build ([Entry 07](#entry-07)) | Codex CLI | GPT 6.2 Sol | Low | The scaffold task specified the stack, files to preserve, and verification commands. | [PR #25](https://github.com/Vijay-C-S/preppulse/pull/25), [05b5609](https://github.com/Vijay-C-S/preppulse/commit/05b5609), [5632820](https://github.com/Vijay-C-S/preppulse/commit/5632820) |
+| Automate ([Entry 08 (a)](#entry-08)) | Codex CLI | GPT 6.2 Sol | Low | The task specified the CI workflow steps. | [PR #26](https://github.com/Vijay-C-S/preppulse/pull/26), [1108471](https://github.com/Vijay-C-S/preppulse/commit/1108471) |
+| Automate ([Entry 08 (b)](#entry-08)) | Codex CLI | GPT 6.2 Sol | Low | The follow-up specified a failure-and-recovery check. | [PR #26](https://github.com/Vijay-C-S/preppulse/pull/26), [5e7116a](https://github.com/Vijay-C-S/preppulse/commit/5e7116a), [4b4023e](https://github.com/Vijay-C-S/preppulse/commit/4b4023e) |
+| Build ([Entry 09](#entry-09)) | Codex VS Code extension | GPT 6.2 Sol | Medium | The task needed a check that exported types and discriminated unions matched the specified contract. | [PR #27](https://github.com/Vijay-C-S/preppulse/pull/27), [4cadf11](https://github.com/Vijay-C-S/preppulse/commit/4cadf11) |
+| Understand ([Entry 10](#entry-10)) | Codex CLI with `--search` | GPT 6.2 Astra | Medium | Search supported verification while medium effort fit mapping public discussions to three personas and checking the evidence for each claim. | [PR #28](https://github.com/Vijay-C-S/preppulse/pull/28), [39171dd](https://github.com/Vijay-C-S/preppulse/commit/39171dd), [f156286](https://github.com/Vijay-C-S/preppulse/commit/f156286) |
+| Build ([Entry 11](#entry-11)) | Codex CLI | GPT 6.2 Sol | High | Cache refreshes, serialized requests and retries, and shared cooldowns needed careful concurrency and timing checks. | [PR #29](https://github.com/Vijay-C-S/preppulse/pull/29), [1c913bb](https://github.com/Vijay-C-S/preppulse/commit/1c913bb) |
+| Build ([Entry 12 (a)](#entry-12)) | VS Code extension | GPT 6.2 Sol | Medium | The profile and history needed shared rate limiting, complete snapshot validation, and distinct failure states. | [PR #30](https://github.com/Vijay-C-S/preppulse/pull/30), [bbabab5](https://github.com/Vijay-C-S/preppulse/commit/bbabab5) |
+| Build ([Entry 12 (b)](#entry-12)) | not recorded | GPT 6.2 Sol | Low | not recorded | [PR #30](https://github.com/Vijay-C-S/preppulse/pull/30), [6619dab](https://github.com/Vijay-C-S/preppulse/commit/6619dab) |
+| Build ([Entry 13 (a)](#entry-13)) | VS Code extension | GPT 6.2 Sol | Low | The catalog work reused the existing cache and limiter. | [PR #31](https://github.com/Vijay-C-S/preppulse/pull/31) |
+| Build ([Entry 13 (b)](#entry-13)) | not recorded | GPT 6.2 Sol | Medium | The rebase needed to reconcile two branches that added the same files. | [PR #31](https://github.com/Vijay-C-S/preppulse/pull/31), [6d9f551](https://github.com/Vijay-C-S/preppulse/commit/6d9f551) |
+| Build ([Entry 14](#entry-14)) | Codex CLI 0.174 (headless `codex exec`) | GPT 6.2 Sol | Medium | The task ran locally because no GitHub environment was connected for a cloud task. | [PR #32](https://github.com/Vijay-C-S/preppulse/pull/32), [9d410f1](https://github.com/Vijay-C-S/preppulse/commit/9d410f1) |
+| Build ([Entry 15](#entry-15)) | Codex CLI | GPT 6.2 Sol | Medium | The change needed to preserve profile activity while adding per-question caching and reusing LeetCode throttling. | [PR #33](https://github.com/Vijay-C-S/preppulse/pull/33), [ac82520](https://github.com/Vijay-C-S/preppulse/commit/ac82520) |
+| Build ([Entry 16](#entry-16)) | Codex CLI | GPT 6.2 Astra | High | The shared mapping and counting rules feed every later score. | [PR #34](https://github.com/Vijay-C-S/preppulse/pull/34), [2d97a79](https://github.com/Vijay-C-S/preppulse/commit/2d97a79) |
+| Build ([Entry 17](#entry-17)) | Codex CLI | GPT 6.2 Astra | High | Weighted scoring needed care around missing signals and UTC day boundaries. | [PR #35](https://github.com/Vijay-C-S/preppulse/pull/35), [d5b05a5](https://github.com/Vijay-C-S/preppulse/commit/d5b05a5) |
+| Build ([Entry 18](#entry-18)) | Codex CLI | GPT 6.2 Astra | High | The task needed careful reasoning about how daily outcomes advance review intervals. | [PR #36](https://github.com/Vijay-C-S/preppulse/pull/36), [2989b98](https://github.com/Vijay-C-S/preppulse/commit/2989b98) |
+| Build ([Entry 19](#entry-19)) | Codex CLI | GPT 6.2 Astra | High | The planner combines due dates, cold-start ranking, rating bands, and deterministic selection across overlapping topics. | [PR #37](https://github.com/Vijay-C-S/preppulse/pull/37), [b8b6038](https://github.com/Vijay-C-S/preppulse/commit/b8b6038) |
+| Build ([Entry 20](#entry-20)) | Codex CLI | GPT 6.2 Sol | Medium | The task connects existing source adapters and core functions through a shared analysis entry point. | [PR #38](https://github.com/Vijay-C-S/preppulse/pull/38), [6026ba4](https://github.com/Vijay-C-S/preppulse/commit/6026ba4) |
+| Build ([Entry 21](#entry-21)) | Codex CLI | GPT 6.2 Sol | Low | The task adds a thin HTTP wrapper around the shared analyzer. | [PR #39](https://github.com/Vijay-C-S/preppulse/pull/39), [2ef17aa](https://github.com/Vijay-C-S/preppulse/commit/2ef17aa) |
+| Build ([Entry 22](#entry-22)) | Codex CLI | GPT 6.2 Sol | Medium | The form and results share a dashboard, so both tasks went into one PR to recover schedule. | [PR #40](https://github.com/Vijay-C-S/preppulse/pull/40), [5230a23](https://github.com/Vijay-C-S/preppulse/commit/5230a23) |
+| Deploy ([Entry 23](#entry-23)) | Codex CLI | GPT 6.2 Sol | Low | The deployment task needed production smoke tests and a README update. | [PR #41](https://github.com/Vijay-C-S/preppulse/pull/41), [e4f3cca](https://github.com/Vijay-C-S/preppulse/commit/e4f3cca) |
+| Automate ([Entry 24](#entry-24)) | Codex CLI | GPT 6.2 Sol | Medium | The digest CLI calls the Telegram notifier, so both could be tested together. | [PR #42](https://github.com/Vijay-C-S/preppulse/pull/42), [69c1ccb](https://github.com/Vijay-C-S/preppulse/commit/69c1ccb) |
+| Automate ([Entry 25](#entry-25)) | Codex CLI | GPT 6.2 Sol | Low | The task reused the digest CLI and needed a workflow and instructions for setup and manual runs. | [PR #43](https://github.com/Vijay-C-S/preppulse/pull/43), [91de351](https://github.com/Vijay-C-S/preppulse/commit/91de351) |
+| Test ([Entry 26](#entry-26)) | Codex CLI (interactive) | GPT 6.2 Astra | High | The tasks needed reasoning about coverage gaps and how the adapters, cache, limiter, and planner behave together. | [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44), [d738d49](https://github.com/Vijay-C-S/preppulse/commit/d738d49) |
+| Review ([Entry 27 (a, PR #44)](#entry-27)) | Codex code review in GitHub | not recorded | not recorded | The GitHub review checked the PR. | [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44) |
+| Review ([Entry 27 (a, PR #45)](#entry-27)) | Codex code review in GitHub | not recorded | not recorded | The GitHub review checked the PR. | [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45) |
+| Review ([Entry 27 (a, PR #46)](#entry-27)) | Codex code review in GitHub | not recorded | not recorded | The GitHub review checked the PR. | [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46) |
+| Review ([Entry 27 (a, PR #47)](#entry-27)) | Codex code review in GitHub | not recorded | not recorded | The GitHub review checked the PR. | [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47) |
+| Review ([Entry 27 (b)](#entry-27)) | Headless `codex exec` | GPT 6.2 Astra | High | The read-only review checked failure handling, secrets, core purity, and accessibility. | not recorded |
+| Debug ([Entry 28](#entry-28)) | Headless `codex exec` | GPT 6.2 Astra | High | Both high-severity findings involved timing across requests, retries, or enrichment. | [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45), [8184250](https://github.com/Vijay-C-S/preppulse/commit/8184250) |
+| Debug ([Entry 29](#entry-29)) | Headless `codex exec` | GPT 6.2 Astra | High | The fix needed to recognize shared problems across paired rounds while preserving different problems with the same title. | [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46), [69bff99](https://github.com/Vijay-C-S/preppulse/commit/69bff99), [6c49f7c](https://github.com/Vijay-C-S/preppulse/commit/6c49f7c) |
+| Debug ([Entry 30](#entry-30)) | Headless `codex exec` | GPT 6.2 Sol | Medium | Each of the four review changes was small and already specified. | [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47), [c5e655a](https://github.com/Vijay-C-S/preppulse/commit/c5e655a), [3e7f2a2](https://github.com/Vijay-C-S/preppulse/commit/3e7f2a2), [66ed931](https://github.com/Vijay-C-S/preppulse/commit/66ed931) |
+| Debug ([Entry 31](#entry-31)) | Headless `codex exec` | GPT 6.2 Astra | High | The change affects the core ranking rule, so a mistake would affect every plan. | [PR #48](https://github.com/Vijay-C-S/preppulse/pull/48), [c8d8a05](https://github.com/Vijay-C-S/preppulse/commit/c8d8a05) |
+| Build ([Entry 32 (a)](#entry-32)) | Headless `codex exec` | GPT 6.2 Sol | Medium | The wording and card changes were specified and touched the planner, site, and digest, so they took medium effort. | [PR #49](https://github.com/Vijay-C-S/preppulse/pull/49), [88c634e](https://github.com/Vijay-C-S/preppulse/commit/88c634e) |
+| Build ([Entry 32 (b)](#entry-32)) | Headless `codex exec` | GPT 6.2 Sol | Low | A one-word grammar fix with a named test took low effort. | [PR #49](https://github.com/Vijay-C-S/preppulse/pull/49), [fe3c929](https://github.com/Vijay-C-S/preppulse/commit/fe3c929) |
+| Automate ([Entry 33](#entry-33)) | Headless `codex exec` | GPT 6.2 Sol | Low | A one-line schedule change and a README note took low effort. | [PR #50](https://github.com/Vijay-C-S/preppulse/pull/50), [b76a65d](https://github.com/Vijay-C-S/preppulse/commit/b76a65d) |
+
+## Model and effort summary
+
+| Model | Low | Medium | High | Effort not recorded | Total |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| GPT 6.2 Astra | 0 | 3 | 11 | 0 | 14 |
+| GPT 6.2 Sol | 13 | 11 | 1 | 0 | 25 |
+| not recorded | 0 | 0 | 0 | 4 | 4 |
+| Total | 13 | 14 | 12 | 4 | 43 |
+
+Sol at low effort handled tightly specified work, while medium effort covered contract checks and integration. Astra at high effort was used for decisions that could affect every score or plan, and Sol at high effort was used for concurrency and timing. [Entry 07](#entry-07), [Entry 09](#entry-09), [Entry 11](#entry-11), [Entry 16](#entry-16), [Entry 20](#entry-20), [Entry 31](#entry-31)
+
+Low effort was enough to fix the article in review reasons and test all 14 topic labels. High effort was warranted for the ranking change because it affects every plan, and the regression test failed on the old rule. In the high-effort solved-problem fix, tests passed while a real-data check exposed a wrong assumption about matching titles across paired rounds. [Entry 32](#entry-32), [Entry 31](#entry-31), [Entry 29](#entry-29)
 
 ## Entry 01
 
@@ -1555,6 +1603,146 @@ changed for each finding.
 **Result** [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47) and commits [c5e655a](https://github.com/Vijay-C-S/preppulse/commit/c5e655a), [3e7f2a2](https://github.com/Vijay-C-S/preppulse/commit/3e7f2a2), and [66ed931](https://github.com/Vijay-C-S/preppulse/commit/66ed931). All 304 tests passed.
 
 **Learning** Tests can check that incomplete data stays out of scoring and uncertain delivery stays unconfirmed.
+
+## Entry 31
+
+**Date** 2026-12-24
+
+**Stage** Debug
+
+**Surface, model, effort** Headless `codex exec`, GPT 6.2 Astra, high.
+
+**Why this choice** The change affects the core ranking rule, so a mistake would affect every plan.
+
+### Exact prompt
+
+```text
+You are on branch fix-weak-topics. Work here; leave the changes uncommitted, I will commit and open the PR.
+
+Bug: the daily plan can ignore the student's weakest topics. I ran the live site with my own handles
+(Codeforces VijayCS, LeetCode Vijay_C_S) on 24 Dec. Graphs, trees, combinatorics and geometry have zero
+solves and score 100/100, but all five picks went to overdue reviews: search, math, data-structures,
+implementation and dp, which score 44 to 59. rankTopics in src/lib/core/plan.ts puts every due topic ahead of
+every weak one, so anyone returning after a break gets five reviews and no weak topic.
+
+Reproduce it first with a failing test that uses those topic scores and due dates in a small fixture. Then
+change the ranking for normal (not cold-start) plans:
+1. The first three places in the topic order go to due topics, oldest due date first, with the existing
+   weakness tie-break.
+2. All other topics follow by descending weakness, null last, whether or not they are due.
+3. Break equal weakness scores by the order of TOPICS in src/lib/types.ts instead of alphabetically, so
+   graphs and trees come before combinatorics and geometry.
+Cold-start order, the two-per-topic cap, rating bands and the round-based selection stay as they are.
+
+Test: more than three due topics, exactly three, fewer than three, equal scores, a weak topic with no
+candidate in the rating band, and a due topic outside the first three that is also the weakest. Update existing
+tests only where the rule really changed. Update rule 3 under "Selecting the daily practice plan" in
+docs/ARCHITECTURE.md and add a short entry to docs/DECISIONS.md with the reason. Do not change unrelated code.
+Run npm run lint, npx tsc --noEmit and npm run test:coverage. Finish by explaining the root cause in three
+sentences and showing how the new test failed before the change.
+```
+
+**What Codex did** Codex reproduced the bug with a regression test that failed on the old code. It reserved up to three places in the topic order for overdue reviews, ordered the rest by weakness, and used `TOPICS` order to break equal weakness scores.
+
+**What I accepted/changed** I accepted the ranking change. The commit and PR were made outside the Codex run.
+
+**Result** [PR #48](https://github.com/Vijay-C-S/preppulse/pull/48), [c8d8a05](https://github.com/Vijay-C-S/preppulse/commit/c8d8a05). All 307 tests passed. In the 24 Dec live check with my own handles, all five picks had gone to overdue reviews scoring 44 to 59 while graphs, trees, combinatorics and geometry scored 100. The live plan after the fix had search, math, implementation, graphs and trees. The GitHub Codex review found no major issues.
+
+![Daily plan and weakest topics after PR #49](screenshots/30-weak-topics.png)
+
+**Learning** Earlier live checks with famous accounts did not expose the ranking bug. My own handles exposed it.
+
+## Entry 32
+
+**Date** 2026-12-24
+
+**Stage** Build
+
+**Surface, model, effort** (a) Headless `codex exec`, GPT 6.2 Sol, medium. (b) Headless `codex exec`, GPT 6.2 Sol, low.
+
+**Why this choice** (a) The wording and card changes were specified and touched the planner, site, and digest, so they took medium effort. (b) A one-word grammar fix with a named test took low effort.
+
+### Exact prompt (a)
+
+```text
+You are on branch improve-results. Work here; leave the changes uncommitted, I will commit and open the PR.
+
+Make the results easier to act on. I tried the site with my own handles and found two problems: topic cards are
+in a fixed order, so my weakest topics are at the bottom, and reasons such as "Search has been due since
+2026-09-02" do not tell a student what that means.
+
+1. Topic progress: show the weakest topic first. Sort by descending score, null last, ties in TOPICS order.
+   Put the sort in a pure, tested helper in src/app/components/view.ts that does not mutate its input.
+2. Plan reasons (src/lib/core/plan.ts, shared by the site and the Telegram digest):
+   - Due topic with a lastSolveDay: say how long ago it was last solved in plain words, for example
+     "You last solved a Search problem 3 months ago, so it is due for review. This one is rated 800
+     (target 800)." Use days below 14, weeks below 60 days, then months, with correct singular forms,
+     "today" and "yesterday". Work it out from planDay and lastSolveDay, not from the clock.
+   - Due topic without a lastSolveDay: say it is due for another try.
+   - Weak topic whose available counts are all zero: say no solved problems were found in that topic yet.
+     A null count is unknown, so ignore it, and never claim zero when both are null.
+   - Other weak topics: keep the weakness score, written as "72/100".
+   - Cold-start picks must still say they are starter practice.
+   Keep each reason short and grammatical for every topic label.
+3. Topic cards: when the next review day is on or before planDay, show "Due now" instead of the past date.
+   Future dates stay as they are.
+4. Above the topic cards add one short line explaining the weakness score: higher means it needs more practice.
+
+Keep the existing visual style, accessibility and layout. Add tests including the 13/14 and 59/60 day
+boundaries, and update docs/ARCHITECTURE.md rule 5 to match. Do not change ranking or unrelated code.
+Run npm run lint, npx tsc --noEmit, npm run test:coverage and npm run build.
+```
+
+### Exact prompt (b)
+
+```text
+You are on branch improve-results. Leave the changes uncommitted, I will commit them.
+On live data a plan reason reads "You last solved a Implementation problem 3 months ago". Fix the article in
+src/lib/core/plan.ts so every topic label reads correctly, and add a test that covers all 14 topics.
+Change nothing else. Run npx tsc --noEmit and npx vitest run tests/core/plan.test.ts.
+```
+
+**What Codex did** Run (a) sorted topic cards by weakness, rewrote plan reasons, and added the “Due now” label and a line explaining the weakness score. A check on live data found “a Implementation problem”. Run (b) fixed the article and added a test covering all 14 topics.
+
+**What I accepted/changed** I accepted the results changes and the follow-up fix. The commits and PR were made outside the Codex runs.
+
+**Result** [PR #49](https://github.com/Vijay-C-S/preppulse/pull/49). Run (a) passed 322 tests ([88c634e](https://github.com/Vijay-C-S/preppulse/commit/88c634e)). Run (b) brought the suite to 336 passing tests ([fe3c929](https://github.com/Vijay-C-S/preppulse/commit/fe3c929)). Chrome checks at emulated viewport widths of 390 px and 320 px showed no horizontal overflow. The GitHub Codex review found no major issues.
+
+![Results layout at phone width](screenshots/31-phone.png)
+
+**Learning** The live check caught a grammar error after the initial 322 tests passed.
+
+## Entry 33
+
+**Date** 2026-12-24
+
+**Stage** Automate
+
+**Surface, model, effort** Headless `codex exec`, GPT 6.2 Sol, low.
+
+**Why this choice** A one-line schedule change and a README note took low effort.
+
+### Exact prompt
+
+```text
+You are on branch digest-time. Leave the changes uncommitted, I will commit and open the PR. Do not install packages.
+The daily digest is scheduled for 02:30 UTC (08:00 IST), but GitHub started the scheduled runs at 09:25 UTC on
+22 Dec and 08:59 UTC on 23 Dec, about 6.5 to 7 hours late.
+1. In .github/workflows/daily-digest.yml move the cron to 00:07 UTC (05:37 IST). It avoids the start of the hour and
+   leaves room for a delay. It must stay after 00:00 UTC because the plan day is the UTC date.
+2. In README.md "Daily digest", give the new time and say plainly that GitHub can start scheduled runs hours late,
+   with the two observed start times. Do not promise a delivery time.
+3. Update any other doc that states the old time, except evidence/EVIDENCE_PACK.md, which records past work.
+Change nothing else.
+```
+
+**What Codex did** Codex moved the digest schedule to 00:07 UTC (05:37 IST) and updated the docs to record the new time and the observed delays.
+
+**What I accepted/changed** I accepted the schedule change. The commit and PR were made outside the Codex run.
+
+**Result** [PR #50](https://github.com/Vijay-C-S/preppulse/pull/50), [b76a65d](https://github.com/Vijay-C-S/preppulse/commit/b76a65d). Telegram accepted a manual run on 24 Dec after the merge. No scheduled run at the new time has been observed yet. The GitHub Codex review found no major issues. [Actions run 51488724517](https://github.com/Vijay-C-S/preppulse/actions/runs/51488724517)
+
+**Learning** The manual run confirmed Telegram acceptance after the merge.
 
 ## Entry template
 
