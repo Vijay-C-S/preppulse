@@ -71,18 +71,27 @@ type TopicPriority = { topic: Topic; due: string | null; score: number | null };
 function rankTopics({ planDay, stats, scores }: PlanInput, cold: boolean) {
   const reviews = new Map(stats.map(row => [row.topic, row.nextReviewDay]));
   const weakness = new Map(scores.map(row => [row.topic, row.score]));
-  return TOPICS.map(topic => {
+  const topics = TOPICS.map(topic => {
     const review = reviews.get(topic);
     const due = review && review <= planDay ? review : null;
     return { topic, due, score: weakness.get(topic) ?? null, picks: 0 };
-  }).sort((a, b) => {
+  });
+
+  function byWeakness(a: TopicPriority, b: TopicPriority) {
+    return (b.score ?? -1) - (a.score ?? -1) || TOPICS.indexOf(a.topic) - TOPICS.indexOf(b.topic);
+  }
+
+  topics.sort((a, b) => {
     if (a.due && b.due && a.due !== b.due) return ordinal(a.due, b.due);
     if (a.due !== b.due) return a.due ? -1 : 1;
-    const priority = cold
-      ? (starterOrder.get(a.topic) ?? starterOrder.size) - (starterOrder.get(b.topic) ?? starterOrder.size)
-      : (b.score ?? -1) - (a.score ?? -1);
-    return priority || ordinal(a.topic, b.topic);
+    if (!cold) return byWeakness(a, b);
+    return (starterOrder.get(a.topic) ?? starterOrder.size) - (starterOrder.get(b.topic) ?? starterOrder.size)
+      || ordinal(a.topic, b.topic);
   });
+  if (cold) return topics;
+
+  const firstReviews = topics.slice(0, 3).filter(row => row.due);
+  return [...firstReviews, ...topics.slice(firstReviews.length).sort(byWeakness)];
 }
 
 function reason({ topic, due, score }: TopicPriority, planDay: string, cold: boolean, rating: number, target: number) {
