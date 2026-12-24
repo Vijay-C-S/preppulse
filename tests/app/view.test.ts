@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
-  analysisSummary, formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText, sourceStatusText,
+  analysisSummary, formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText,
+  sortTopicProgress, sourceStatusText,
 } from "../../src/app/components/view";
 import type { SourceSummary } from "../../src/lib/analyze";
-import type { PlanItem, SourceIssue } from "../../src/lib/types";
+import type { PlanItem, SourceIssue, TopicStat, WeaknessScore } from "../../src/lib/types";
 
 const practiceItem: PlanItem = {
   problem: { key: "cf:1:A", name: "Practice", url: "https://codeforces.com/problemset/problem/1/A", rating: 1000, topics: ["math"] },
@@ -91,3 +92,20 @@ it.each([[null, "—"], [0, "0/100"], [52.7, "53/100"], [100, "100/100"]])(
   "formats weakness score %j",
   (score, expected) => expect(formatScore(score)).toBe(expected),
 );
+
+it("sorts topic cards by unrounded score, then TOPICS order, without mutating the input", () => {
+  const stats = Object.freeze(
+    (["sorting", "dp", "math", "trees", "implementation", "graphs"] as const).map((topic): TopicStat => ({
+      topic, cfSolved: null, lcSolved: null, cfJudged: 0, cfFailed: 0, lastSolveDay: null, nextReviewDay: null,
+    })),
+  );
+  const scores = new Map(stats.slice(0, 5).map(({ topic }, index) => {
+    const score: WeaknessScore = {
+      topic, score: [null, 62.3, 62.3, 62.4, 0][index], confidence: "normal",
+      deficit: null, recency: null, failure: null,
+    };
+    return [topic, score] as const;
+  }));
+
+  expect(sortTopicProgress(stats, scores)).toEqual([stats[3], stats[2], stats[1], stats[4], stats[5], stats[0]]);
+});

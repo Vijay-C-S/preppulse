@@ -5,7 +5,7 @@ import type { AnalysisResult } from "../../lib/analyze";
 import type { Topic } from "../../lib/types";
 import {
   analysisSummary, formatScore, issueText, parseStoredHandles, serializeStoredHandles, snapshotAgeText,
-  sourceStatusText, type Handles,
+  sortTopicProgress, sourceStatusText, type Handles,
 } from "./view";
 
 const storageKey = "preppulse.handles";
@@ -73,9 +73,10 @@ function Analysis({ result }: { result: AnalysisResult }) {
       </section>
 
       <section aria-labelledby="progress-heading">
-        <h2 id="progress-heading" className="mb-3 text-2xl font-semibold">Topic progress</h2>
+        <h2 id="progress-heading" className="text-2xl font-semibold">Topic progress</h2>
+        <p className="mb-3 mt-1 text-sm text-slate-300">A higher weakness score means the topic needs more practice.</p>
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {result.stats.map(stat => {
+          {sortTopicProgress(result.stats, scoresByTopic).map(stat => {
             const score = scoresByTopic.get(stat.topic);
             return (
               <li key={stat.topic} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
@@ -90,7 +91,9 @@ function Analysis({ result }: { result: AnalysisResult }) {
                   {stat.nextReviewDay && (
                     <div className="flex justify-between gap-3">
                       <dt>Next review</dt>
-                      <dd><time dateTime={stat.nextReviewDay}>{stat.nextReviewDay}</time></dd>
+                      <dd><time dateTime={stat.nextReviewDay}>
+                        {stat.nextReviewDay <= result.planDay ? "Due now" : stat.nextReviewDay}
+                      </time></dd>
                     </div>
                   )}
                 </dl>
