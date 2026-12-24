@@ -43,7 +43,7 @@ npm start
 
 ## Daily digest
 
-GitHub Actions sends the daily practice plan to Telegram at 02:30 UTC (08:00 IST). The message includes recommended problems and reviews based on public Codeforces and LeetCode progress.
+The GitHub Actions workflow is scheduled for 00:07 UTC (05:37 IST), after the UTC date rolls over to the new plan day. GitHub can start scheduled runs hours late. Under the previous schedule, the runs started at 09:25 UTC on 22 Dec and 08:59 UTC on 23 Dec. The Telegram message includes recommended problems and reviews based on public Codeforces and LeetCode progress.
 
 In the repository, go to **Settings → Secrets and variables → Actions** and add these repository secrets:
 
