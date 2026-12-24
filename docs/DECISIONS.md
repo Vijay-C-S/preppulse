@@ -47,3 +47,7 @@ These decisions apply to the three-week pilot. The [architecture](ARCHITECTURE.m
 **Decision.** Reconstruct each topic's review stage from dated outcomes. Use intervals of 1, 3, 7 and 14 UTC days. A failure-only practice day resets the progression. Rank due topics before other weak topics.
 
 **Consequences.** An accepted problem can provide review evidence for several mapped topics. Missing LeetCode dates reduce confidence in inferred recency. The schedule can be reproduced from a fixed snapshot and date in tests.
+
+## ADR 06 · Limit review priority in normal plans
+
+After a break, five overdue reviews could fill the daily plan even when the student had zero solves in their weakest topics. For normal plans, give up to three due topics priority by age, then use weakness to order the rest. An additional due topic can still earn a place on its weakness score. This revises the ranking decision in ADR 05.

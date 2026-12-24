@@ -59,7 +59,7 @@ test("returns a short plan with zero items when no entries are usable", () => {
 });
 
 test("includes both 200-point boundaries and stops at three without widening to 201", () => {
-  const firstBand = [problem(1, "dp", 1200), problem(2, "math", 1600), problem(3, "trees")];
+  const firstBand = [problem(2, "math", 1600), problem(1, "dp", 1200), problem(3, "trees")];
   const result = plan([...firstBand, problem(4, "bitwise", 1601), problem(5, "search", 1199)]);
   expect(result.status).toBe("ready");
   expect(result.items.map(item => item.problem)).toEqual(firstBand);
@@ -89,6 +89,19 @@ test.each([
   expect(result.items[0].reason).toContain(`target ${target}`);
 });
 
+test("leaves room for the weakest topics in the 24 December review backlog", () => {
+  const scores = [
+    score("geometry", 100), score("combinatorics", 100), score("trees", 100), score("graphs", 100),
+    score("dp", 59), score("implementation", 55), score("data-structures", 51), score("math", 48), score("search", 44),
+  ];
+  const result = plan(scores.map(({ topic }, i) => problem(i + 1, topic)), {
+    planDay: "2026-12-24", scores,
+    stats: [review("dp", "2026-12-23"), review("implementation", "2026-12-22"),
+      review("data-structures", "2026-12-21"), review("math", "2026-12-20"), review("search", "2026-12-19")],
+  });
+  expect(result.items.map(item => item.primaryTopic)).toEqual(["search", "math", "data-structures", "graphs", "trees"]);
+});
+
 test("orders overdue days before today and breaks same-day ties by weakness", () => {
   const result = plan([
     problem(1, "math"), problem(2, "dp", 1300), problem(3, "graphs"), problem(4, "trees"), problem(5, "sorting"),
@@ -109,13 +122,35 @@ test("orders overdue days before today and breaks same-day ties by weakness", ()
   }
 });
 
-test("ranks unrounded scores, breaks ties by topic ID, and puts null below zero", () => {
+test("with two due topics, skips an out-of-band weak topic and picks the next weakest", () => {
+  const result = plan([
+    problem(1, "graphs", 1801), problem(2, "trees"), problem(3, "sorting"), problem(4, "dp"), problem(5, "math"),
+  ], {
+    stats: [review("dp", planDay), review("math", "2026-12-12")],
+    scores: [score("graphs", 100), score("trees", 95), score("sorting", 80), score("dp", 30), score("math", 20)],
+  });
+  expect(result.items.map(item => item.primaryTopic)).toEqual(["math", "dp", "trees", "sorting"]);
+});
+
+test("a due topic beyond the first three can still win the next place on weakness", () => {
+  const scores = [
+    score("graphs", 100), score("trees", 90), score("dp", 60), score("math", 50), score("search", 40), score("sorting", 30),
+  ];
+  const result = plan(scores.map(({ topic }, i) => problem(i + 1, topic)), {
+    stats: [review("sorting", "2026-12-08"), review("search", "2026-12-09"), review("math", "2026-12-10"),
+      review("dp", "2026-12-11"), review("graphs", planDay)],
+    scores,
+  });
+  expect(result.items.map(item => item.primaryTopic)).toEqual(["sorting", "search", "math", "graphs", "trees"]);
+});
+
+test("ranks unrounded scores, breaks ties by TOPICS order, and puts null below zero", () => {
   const result = plan([
     problem(1, "bitwise"), problem(2, "trees"), problem(3, "math"), problem(4, "dp"), problem(5, "strings"),
   ], {
     scores: [score("bitwise", null), score("trees", 62.4), score("math", 62.3), score("dp", 62.3), score("strings", 0)],
   });
-  expect(result.items.map(item => item.primaryTopic)).toEqual(["trees", "dp", "math", "strings", "bitwise"]);
+  expect(result.items.map(item => item.primaryTopic)).toEqual(["trees", "math", "dp", "strings", "bitwise"]);
   expect(result.items[0].reason).toContain("weakness score of 62");
   expect(result.items[4].reason).toContain("no weakness score");
 });
@@ -149,7 +184,7 @@ test("prefers distance, lower rating, numeric contest ID, then ordinal index", (
     problem(10, "math"), problem(2, "math", 1400, "a"), problem(2, "math", 1400, "Z"),
   ];
   const result = plan(catalog);
-  expect(result.items.map(item => item.problem.key)).toEqual(['[4,"A"]', '[2,"Z"]', '[3,"A"]', '[2,"a"]']);
+  expect(result.items.map(item => item.problem.key)).toEqual(['[2,"Z"]', '[4,"A"]', '[2,"a"]', '[3,"A"]']);
 });
 
 test("visits topics in rounds and assigns a shared problem once to the first visitor", () => {
@@ -175,8 +210,8 @@ test("widens to five while letting another topic pick a problem tagged with a ca
   const secondMath = problem(5, "math", 1800);
   const result = plan([...narrow, shared, graphs, secondMath, problem(6, "dp", 1650)]);
   expect(result.status).toBe("ready");
-  expect(result.items.map(item => item.problem)).toEqual([...narrow, graphs, shared, secondMath]);
-  expect(result.items.map(item => item.primaryTopic)).toEqual(["dp", "dp", "graphs", "math", "math"]);
+  expect(result.items.map(item => item.problem)).toEqual([...narrow, shared, graphs, secondMath]);
+  expect(result.items.map(item => item.primaryTopic)).toEqual(["dp", "dp", "math", "graphs", "math"]);
 });
 
 test("shuffling a catalog with conflicting copies and overlapping topics gives the identical plan", () => {
