@@ -110,8 +110,9 @@ function reason(
   const ratings = `rated ${rating} (target ${target}).`;
   const label = labels[topic];
   if (due) {
+    const article = topic === "implementation" ? "an" : "a";
     const review = stat?.lastSolveDay
-      ? `You last solved a ${label} problem ${timeSinceSolve(planDay, stat.lastSolveDay)}, so the topic is due for review.`
+      ? `You last solved ${article} ${label} problem ${timeSinceSolve(planDay, stat.lastSolveDay)}, so the topic is due for review.`
       : `The ${label} topic is due for another try.`;
     return `${review} This ${cold ? "starter practice problem" : "one"} is ${ratings}`;
   }

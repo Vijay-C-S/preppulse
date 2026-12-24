@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { selectPlan } from "../../src/lib/core/plan";
-import type { CandidateProblem, Topic, TopicStat, WeaknessScore } from "../../src/lib/types";
+import { TOPICS, type CandidateProblem, type Topic, type TopicStat, type WeaknessScore } from "../../src/lib/types";
 
 const planDay = "2026-12-13";
 const history = { complete: true, stale: false, acceptedProblemKeys: new Set<string>() };
@@ -137,6 +137,20 @@ test.each([
   expect(result.items[0].reason).toBe(
     `You last solved a Search problem ${elapsed}, so the topic is due for review. This one is rated 800 (target 800).`,
   );
+});
+
+const articleAndLabel: Record<Topic, string> = {
+  implementation: "an Implementation", math: "a Math", greedy: "a Greedy", dp: "a DP",
+  graphs: "a Graphs", trees: "a Trees", strings: "a Strings", search: "a Search", sorting: "a Sorting",
+  "data-structures": "a Data Structures", "two-pointers": "a Two Pointers", bitwise: "a Bit Manipulation",
+  combinatorics: "a Combinatorics", geometry: "a Geometry",
+};
+
+test.each(TOPICS)("uses the correct article for %s in a review reason", topic => {
+  const result = plan([problem(1, topic)], {
+    stats: [{ ...review(topic, planDay), lastSolveDay: "2026-09-02", cfSolved: 1 }],
+  });
+  expect(result.items[0].reason).toContain(`You last solved ${articleAndLabel[topic]} problem 3 months ago`);
 });
 
 test.each([
