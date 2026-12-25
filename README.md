@@ -19,6 +19,18 @@ Students preparing for placements often return to familiar problems while topics
 
 [PrepPulse on Vercel](https://preppulse-orcin-ten.vercel.app)
 
+Enter a public Codeforces handle, a LeetCode handle, or both. No login is needed.
+
+## Screenshots
+
+A daily plan for a real account, captured on 24 Dec 2026. Each problem says why it was chosen.
+
+![Daily practice plan with five recommended problems and the reason for each](docs/images/daily-plan.png)
+
+Topic progress lists the weakest topics first.
+
+![Topic progress cards with solved counts and weakness scores](docs/images/topic-progress.png)
+
 ## Run locally
 
 Use Node.js 22.12 or later.
@@ -43,7 +55,7 @@ npm start
 
 ## Daily digest
 
-The GitHub Actions workflow is scheduled for 00:07 UTC (05:37 IST), after the UTC date rolls over to the new plan day. GitHub can start scheduled runs hours late. Under the previous schedule, the runs started at 09:25 UTC on 22 Dec and 08:59 UTC on 23 Dec. The Telegram message includes recommended problems and reviews based on public Codeforces and LeetCode progress.
+The GitHub Actions workflow is scheduled for 00:07 UTC (05:37 IST), after the UTC date rolls over to the new plan day. GitHub can start scheduled runs hours late. Under the previous schedule, the runs started at 09:25 UTC on 22 Dec and 08:59 UTC on 23 Dec. The first run under the current schedule started at 05:48 UTC (11:18 IST) on 25 Dec. The Telegram message includes recommended problems and reviews based on public Codeforces and LeetCode progress.
 
 In the repository, go to **Settings → Secrets and variables → Actions** and add these repository secrets:
 
