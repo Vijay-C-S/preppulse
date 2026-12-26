@@ -1,5 +1,24 @@
 ﻿# Codex Evidence Pack
 
+## Stage names
+
+Entries keep the stage labels used at the time. Deploy corresponds to Ship, and the [README stage table](../README.md#how-codex-was-used) lists Debug entries under Review.
+
+## Codex capabilities used
+
+| Capability | How it was used here | Evidence |
+| --- | --- | --- |
+| Codex CLI | Set up the project and added coverage thresholds and analysis scenario tests. | [Entry 07](#entry-07), [Entry 26](#entry-26) |
+| Headless `codex exec` | Built the LeetCode profile adapter, ran a read-only app review, and added and documented the simulation. | [Entry 14](#entry-14), [Entry 27 (b)](#entry-27), [Entry 34](#entry-34) |
+| Codex VS Code extension | Defined shared analysis types and implemented Codeforces profile and history fetching. | [Entry 09](#entry-09), [Entry 12 (a)](#entry-12) |
+| Codex cloud | Drafted the problem brief and revised the scope in a follow-up run on the same PR. | [Entry 03, Run A](#run-a), [Entry 03, Run B](#run-b) |
+| Web search | Used `--search` to find public discussions and map them to the student personas. | [Entry 10](#entry-10) |
+| GitHub `@codex review` | Reviewed PRs #44 through #47 for correctness, error handling, and test gaps. | [Entry 27 (a)](#entry-27) |
+| Read-only sandbox review | Checked the app for failure handling, secrets handling, core purity, and accessibility. | [Entry 27 (b)](#entry-27) |
+| `AGENTS.md` | Recorded repository rules and used them for the app scaffold and read-only review. | [Entry 01](#entry-01), [Entry 07](#entry-07), [Entry 27 (b)](#entry-27) |
+
+## Run summary
+
 | Stage | Surface requested | Model requested | Reasoning effort requested | Why | Commit/PR |
 | --- | --- | --- | --- | --- | --- |
 | Understand / Plan | Codex CLI | GPT 6.2 Astra | Medium | The agent rules need judgment. The repository structure is already specified. | [`42a16b1`](https://github.com/Vijay-C-S/preppulse/commit/42a16b19ea09452c40dca590d503defa1d80cfcc) |
@@ -47,15 +66,16 @@
 | Automate ([Entry 33](#entry-33)) | Headless `codex exec` | GPT 6.2 Sol | Low | A one-line schedule change and a README note took low effort. | [PR #50](https://github.com/Vijay-C-S/preppulse/pull/50), [b76a65d](https://github.com/Vijay-C-S/preppulse/commit/b76a65d) |
 | Test ([Entry 34 (a)](#entry-34)) | Headless `codex exec` | GPT 6.2 Sol | Medium | Writing the simulation and its tests required medium effort. | [PR #53](https://github.com/Vijay-C-S/preppulse/pull/53), [c946880](https://github.com/Vijay-C-S/preppulse/commit/c946880) |
 | Test ([Entry 34 (b)](#entry-34)) | Headless `codex exec` | GPT 6.2 Sol | Low | The documentation edits were specified in the prompt. | [PR #53](https://github.com/Vijay-C-S/preppulse/pull/53) |
+| Document ([Entry 35](#entry-35)) | Headless `codex exec` | GPT 6.2 Sol | Medium | The edits were specified, and the stage links, setup commands, and run totals needed verification. | [PR #55](https://github.com/Vijay-C-S/preppulse/pull/55) |
 
 ## Model and effort summary
 
 | Model | Low | Medium | High | Effort not recorded | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | GPT 6.2 Astra | 0 | 3 | 11 | 0 | 14 |
-| GPT 6.2 Sol | 14 | 12 | 1 | 0 | 27 |
+| GPT 6.2 Sol | 14 | 13 | 1 | 0 | 28 |
 | not recorded | 0 | 0 | 0 | 4 | 4 |
-| Total | 14 | 15 | 12 | 4 | 45 |
+| Total | 14 | 16 | 12 | 4 | 46 |
 
 Sol at low effort handled tightly specified work, while medium effort covered contract checks and integration. Astra at high effort was used for decisions that could affect every score or plan, and Sol at high effort was used for concurrency and timing. [Entry 07](#entry-07), [Entry 09](#entry-09), [Entry 11](#entry-11), [Entry 16](#entry-16), [Entry 20](#entry-20), [Entry 31](#entry-31)
 
@@ -1821,6 +1841,50 @@ Write plainly. Do not invent opinions, quotes or users. Preserve all past entrie
 **Result** [PR #53](https://github.com/Vijay-C-S/preppulse/pull/53), [c946880](https://github.com/Vijay-C-S/preppulse/commit/c946880). All 339 tests passed. The live catalog run passed 11 of 12 simulation checks.
 
 **Learning** A due review can put a topic first in the plan even when it ranks outside the top five by weakness score. The simulation cannot measure whether students follow the plan.
+
+## Entry 35
+
+**Date** 2026-12-26
+
+**Stage** Document
+
+**Surface, model, effort** Headless `codex exec`, GPT 6.2 Sol, medium.
+
+**Why this choice** The edits were specified, and the stage links, setup commands, and run totals needed verification.
+
+### Exact prompt
+
+````text
+You are on branch document-stage. Leave the changes uncommitted, I will commit and open the PR. Documentation only. Do not install packages.
+The challenge names eight stages: Understand, Plan, Build, Test, Review, Document, Ship, Automate. Our README table uses
+Debug and Deploy and has no Document row, so a reader cannot match our work to the stages. Read README.md,
+evidence/EVIDENCE_PACK.md and docs/ first, and use only what is recorded there.
+1. README.md "How Codex was used": use exactly those eight stages in that order. Move the Deploy row's work to Ship. Merge the
+   Debug row into Review as the fixes that followed review and real-data checks, keeping every link. Add a Document row that
+   links documentation work Codex really did, such as entry 02, the documentation run in entry 34 (b), and entry 35.
+   Do not list a document as Codex work unless an entry records it.
+2. README.md: list the project documents briefly where a new reader would look (AGENTS.md and the files in docs/). Check the
+   setup steps against package.json and .env.example, and add the clone step and the optional .env setup for the local digest
+   if they are missing. State only what the code does.
+3. evidence/EVIDENCE_PACK.md: near the top, add a short "Stage names" note saying that entries keep the label used at the time,
+   Deploy corresponds to Ship, and Debug entries are listed under Review in the README. Then add a "Codex capabilities used"
+   table with capability, how it was used here, and entry links. Include only capabilities the entries record, for example the
+   CLI, headless codex exec, the VS Code extension, Codex cloud, web search, GitHub @codex review, read-only sandbox review and
+   AGENTS.md.
+4. evidence/EVIDENCE_PACK.md: add Entry 35 (Stage Document, 2026-12-26) in the format of Entry 34, headless codex exec, GPT 6.2 Sol,
+   medium, PR #55, with this prompt verbatim from _private/P-document.txt. The commit and PR were made outside the Codex run.
+   Add its summary row and update the model and effort totals.
+Do not change the text of past entries. Write UTF-8 and keep the existing separator characters. Check that every relative link
+and anchor you add resolves. Write plainly, without praise.
+````
+
+**What Codex did** Updated the README stage table, added a guide to the project documents, and documented cloning and running the digest locally. Added the stage names note, capabilities table, and this entry to the evidence pack.
+
+**What I accepted/changed** Codex left the edits uncommitted for my review. The commit and PR are handled outside the Codex run.
+
+**Result** [PR #55](https://github.com/Vijay-C-S/preppulse/pull/55). The README links the eight challenge stages to the recorded work.
+
+**Learning** A shared stage table lets readers find the evidence while keeping the original stage labels in each entry.
 
 ## Entry template
 
