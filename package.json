@@ -13,7 +13,8 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "typecheck": "tsc --noEmit",
-    "digest": "tsx scripts/daily-digest.ts"
+    "digest": "tsx scripts/daily-digest.ts",
+    "simulate": "tsx scripts/simulate-profiles.ts"
   },
   "dependencies": {
     "next": "^16.0.0",

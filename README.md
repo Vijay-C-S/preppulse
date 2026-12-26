@@ -68,6 +68,12 @@ Set both handles to include both platforms. One handle is enough for a single-pl
 
 To run it manually, open **Actions → Daily digest → Run workflow**, or run `gh workflow run daily-digest.yml` from the repository.
 
+## Validation
+
+On 26 Dec 2026, a simulation with three invented student profiles passed 11 of 12 checks against the live Codeforces catalog. The failed check is recorded as a known scoring limit. This is not user feedback: friends were asked but had not replied by that date, and the seven-day pilot has not been run.
+
+Run with `npm run simulate`. [Simulated walkthrough](docs/PROBLEM.md#simulated-walkthrough-not-user-feedback)
+
 ## How Codex was used
 
 | Stage | Work and evidence |
@@ -75,7 +81,7 @@ To run it manually, open **Actions → Daily digest → Run workflow**, or run `
 | Understand | [Problem definition and v1 scope](docs/PROBLEM.md) · [Data source feasibility](docs/DATA_SOURCES.md) · [Evidence entry 01](evidence/EVIDENCE_PACK.md#entry-01). |
 | Plan | [V1 architecture](docs/ARCHITECTURE.md) · [Architecture decisions](docs/DECISIONS.md) · [Task checklist](docs/TASKS.md) · [Repository layout and engineering rules](AGENTS.md). |
 | Build | Scaffold, platform adapters, core logic and dashboard, in [evidence entries 07](evidence/EVIDENCE_PACK.md#entry-07) to 22, except CI in entry 08 and research in entry 10 · [Evidence entry 21](evidence/EVIDENCE_PACK.md#entry-21) · [Evidence entry 22](evidence/EVIDENCE_PACK.md#entry-22) · [PR #39](https://github.com/Vijay-C-S/preppulse/pull/39) · [PR #40](https://github.com/Vijay-C-S/preppulse/pull/40) · Results improvements ([Evidence entry 32](evidence/EVIDENCE_PACK.md#entry-32), [PR #49](https://github.com/Vijay-C-S/preppulse/pull/49)). |
-| Test | Core coverage and analysis scenarios · [Evidence entry 26](evidence/EVIDENCE_PACK.md#entry-26) · [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44). |
+| Test | Core coverage and analysis scenarios · [Evidence entry 26](evidence/EVIDENCE_PACK.md#entry-26) · [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44) · Simulated profiles ([Evidence entry 34](evidence/EVIDENCE_PACK.md#entry-34), [PR #53](https://github.com/Vijay-C-S/preppulse/pull/53)). |
 | Review | GitHub PR review and read-only app review · [Evidence entry 27](evidence/EVIDENCE_PACK.md#entry-27) · [PR #44](https://github.com/Vijay-C-S/preppulse/pull/44) · [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45) · [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46) · [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47). |
 | Debug | Source deadlines, solved-problem filtering, and review fixes · [Evidence entry 28](evidence/EVIDENCE_PACK.md#entry-28) · [Evidence entry 29](evidence/EVIDENCE_PACK.md#entry-29) · [Evidence entry 30](evidence/EVIDENCE_PACK.md#entry-30) · [PR #45](https://github.com/Vijay-C-S/preppulse/pull/45) · [PR #46](https://github.com/Vijay-C-S/preppulse/pull/46) · [PR #47](https://github.com/Vijay-C-S/preppulse/pull/47) · Weak-topic ranking ([Evidence entry 31](evidence/EVIDENCE_PACK.md#entry-31), [PR #48](https://github.com/Vijay-C-S/preppulse/pull/48)). |
 | Deploy | Vercel deployment and production smoke tests · [Evidence entry 23](evidence/EVIDENCE_PACK.md#entry-23) · [PR #41](https://github.com/Vijay-C-S/preppulse/pull/41). |

@@ -46,7 +46,7 @@ Each post is mapped to the persona whose practice habits it most closely resembl
 
 ### What the evidence says
 
-This is secondary research from public posts. We conducted no interviews. Students describe difficulty choosing what to practise, putting off revision and forgetting how to solve problems they had finished. An interview deadline gave one candidate a way to narrow the choice to standard problems and recent company questions. A second-year student identified a gap our personas had missed: knowing a technique but struggling to recognise when it applies. One student kept a spreadsheet while using both platforms, but whether separate histories caused missed reviews remains unclear. The posts also leave open whether newer contests displace older problems or students would follow Telegram reminders. The seven-day pilot is the primary validation of whether students follow the daily plan and revisit neglected topics.
+This is secondary research from public posts. We conducted no interviews. Students describe difficulty choosing what to practise, putting off revision and forgetting how to solve problems they had finished. An interview deadline gave one candidate a way to narrow the choice to standard problems and recent company questions. A second-year student identified a gap our personas had missed: knowing a technique but struggling to recognise when it applies. One student kept a spreadsheet while using both platforms, but whether separate histories caused missed reviews remains unclear. The posts also leave open whether newer contests displace older problems or students would follow Telegram reminders. A future seven-day pilot is planned to assess whether students follow the daily plan and revisit neglected topics.
 
 ## Success metrics for v1
 
@@ -57,6 +57,22 @@ Use a seven-day pilot. At the end of the week, each participant reviews their di
 | Weekly plan completion | Per student, divide the number of planned Codeforces problems solved on their scheduled day by the total number of problems scheduled that week. | Median completion of at least 60% |
 | Neglected topics revisited | Among students who identify a topic they avoided for at least 14 days before the pilot, count how many attempt a planned problem in that topic during the week. | At least two thirds of eligible students. Report the measure as unavailable if none qualify. |
 | Digest reliability | Divide scheduled digests accepted by Telegram by all scheduled sends, using the daily job results. | At least 95% |
+
+## Simulated walkthrough (not user feedback)
+
+We sent the site link and three questions to friends. Nobody had replied by 26 Dec 2026, and we did not run the seven-day pilot. We have no user feedback, and the pilot targets are unmeasured.
+
+The three student profiles are invented. The simulation used the live Codeforces catalog on 26 Dec 2026 and passed 11 of 12 checks.
+
+| Profile | Planted gap | Planned problem for the gap | Checks passed out of 4 |
+| --- | --- | --- | --- |
+| Second-year beginner | Trees and graphs | Party (graphs) | 4 |
+| Final-year placement candidate | Dynamic programming | Cut Ribbon | 4 |
+| Competitive programming (CP) enthusiast | Graphs | System Administrator | 3 |
+
+Run the walkthrough with `npm run simulate`.
+
+The CP enthusiast's graphs problem came first in the plan because its review was due. Graphs missed the five highest weakness scores because the recency term stops growing after 14 days and 24 past solves kept the deficit low. That cap remains a known scoring limit. The beginner's top-five pass is weak evidence because eight topics tied at 100. The simulation cannot show whether students like, trust or follow the plan.
 
 ## Three-week v1 scope
 

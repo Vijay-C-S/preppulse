@@ -45,15 +45,17 @@
 | Build ([Entry 32 (a)](#entry-32)) | Headless `codex exec` | GPT 6.2 Sol | Medium | The wording and card changes were specified and touched the planner, site, and digest, so they took medium effort. | [PR #49](https://github.com/Vijay-C-S/preppulse/pull/49), [88c634e](https://github.com/Vijay-C-S/preppulse/commit/88c634e) |
 | Build ([Entry 32 (b)](#entry-32)) | Headless `codex exec` | GPT 6.2 Sol | Low | A one-word grammar fix with a named test took low effort. | [PR #49](https://github.com/Vijay-C-S/preppulse/pull/49), [fe3c929](https://github.com/Vijay-C-S/preppulse/commit/fe3c929) |
 | Automate ([Entry 33](#entry-33)) | Headless `codex exec` | GPT 6.2 Sol | Low | A one-line schedule change and a README note took low effort. | [PR #50](https://github.com/Vijay-C-S/preppulse/pull/50), [b76a65d](https://github.com/Vijay-C-S/preppulse/commit/b76a65d) |
+| Test ([Entry 34 (a)](#entry-34)) | Headless `codex exec` | GPT 6.2 Sol | Medium | Writing the simulation and its tests required medium effort. | [PR #53](https://github.com/Vijay-C-S/preppulse/pull/53), [c946880](https://github.com/Vijay-C-S/preppulse/commit/c946880) |
+| Test ([Entry 34 (b)](#entry-34)) | Headless `codex exec` | GPT 6.2 Sol | Low | The documentation edits were specified in the prompt. | [PR #53](https://github.com/Vijay-C-S/preppulse/pull/53) |
 
 ## Model and effort summary
 
 | Model | Low | Medium | High | Effort not recorded | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | GPT 6.2 Astra | 0 | 3 | 11 | 0 | 14 |
-| GPT 6.2 Sol | 13 | 11 | 1 | 0 | 25 |
+| GPT 6.2 Sol | 14 | 12 | 1 | 0 | 27 |
 | not recorded | 0 | 0 | 0 | 4 | 4 |
-| Total | 13 | 14 | 12 | 4 | 43 |
+| Total | 14 | 15 | 12 | 4 | 45 |
 
 Sol at low effort handled tightly specified work, while medium effort covered contract checks and integration. Astra at high effort was used for decisions that could affect every score or plan, and Sol at high effort was used for concurrency and timing. [Entry 07](#entry-07), [Entry 09](#entry-09), [Entry 11](#entry-11), [Entry 16](#entry-16), [Entry 20](#entry-20), [Entry 31](#entry-31)
 
@@ -1743,6 +1745,82 @@ Change nothing else.
 **Result** [PR #50](https://github.com/Vijay-C-S/preppulse/pull/50), [b76a65d](https://github.com/Vijay-C-S/preppulse/commit/b76a65d). Telegram accepted a manual run on 24 Dec after the merge. No scheduled run at the new time has been observed yet. The GitHub Codex review found no major issues. [Actions run 51488724517](https://github.com/Vijay-C-S/preppulse/actions/runs/51488724517)
 
 **Learning** The manual run confirmed Telegram acceptance after the merge.
+
+## Entry 34
+
+**Date** 2026-12-26
+
+**Stage** Test
+
+**Surface, model, effort** (a) Headless `codex exec`, GPT 6.2 Sol, medium. (b) Headless `codex exec`, GPT 6.2 Sol, low.
+
+**Why this choice** Writing the simulation and its tests required medium effort. The specified documentation edits took low effort.
+
+### Exact prompt (a)
+
+````text
+You are on branch simulated-profiles. Leave the changes uncommitted, I will commit and open the PR. Do not install packages.
+No friends replied to the feedback request, so there is no user feedback. Add a reproducible simulation with invented
+student profiles instead. It must never look like user feedback: no quotes, no names, no opinions, no satisfaction scores.
+1. Add scripts/simulate-profiles.ts and the npm script "simulate". It calls the existing analyze() through its deps
+   argument. Use the real fetchCodeforcesCatalog once and share the result. The Codeforces user and LeetCode profile are
+   synthetic, built deterministically from fixed data and real catalog problems, with a fixed asOf of 2026-12-26T06:00:00Z.
+   No randomness and no calls for any real user's profile.
+2. Three profiles, matching the personas in docs/PROBLEM.md, with the planted gap declared as data next to each profile:
+   - Second-year beginner: CF rating 900, about 30 accepted easy problems, mostly implementation and math plus some strings
+     and sorting, recent activity. Planted gap: trees and graphs, never solved.
+   - Final-year placement candidate: CF rating 1300, both platforms, broad practice. Planted gap: dp, few solves, many
+     failed attempts, last solved about 60 days ago.
+   - CP enthusiast: CF rating 1700, about 150 accepted, active this week. Planted gap: graphs, last solved about 90 days
+     ago, though it was practised a fair amount before that.
+   A catalog problem has several topics, so avoid ones that would accidentally practise a planted gap.
+3. For each profile compute these checks from the AnalysisResult and report pass or fail honestly. Do not tune the
+   profiles or the checks to make them pass:
+   a. every planted gap is among the five highest weakness scores (score ties count as included);
+   b. at least one planned problem has a planted gap as its primary topic;
+   c. no planned problem was already solved;
+   d. every planned problem is within 200 rating points of the profile's rating.
+   Print a Markdown report: a line saying the profiles are invented and this is not user feedback, then per profile the
+   inputs, the top five weakness scores, the planned problems with primary topic, rating and reason, and the four checks.
+   A failed check is a finding, so still exit 0; exit 1 only when the catalog is unavailable.
+4. Keep the profile builder and checks exported and covered by a short Vitest file in tests/scripts/, with a small fake catalog
+   and no network. Do not change src/.
+Your sandbox has no network, so I will run npm run simulate myself. Run lint, tsc and the new tests.
+````
+
+### Exact prompt (b)
+
+````text
+You are on branch simulated-profiles. Leave the changes uncommitted, I will commit. Documentation only, do not install packages.
+The simulation in scripts/simulate-profiles.ts was run with the live catalog on 26 Dec 2026. Its full output is in
+_private/sim-output.md (do not link to or mention that path). Use only facts from there, the code and this prompt.
+1. docs/PROBLEM.md: add a section "Simulated walkthrough (not user feedback)" after the success metrics. State first that the
+   site link and three questions were sent to friends, that nobody had replied by 26 Dec, that the seven-day pilot was not run,
+   and so there is no user feedback and the pilot targets are unmeasured. Then say the three student profiles are invented.
+   Give one compact table (profile, planted gap, planned problem for the gap, checks passed out of 4) and the npm command.
+   Explain the one failed check: for the CP enthusiast, graphs was planned first because its review was due, but it was not
+   among the five highest weakness scores, because the recency term stops growing after 14 days and 24 past solves keep the
+   deficit low. Say too that the beginner's top-five pass is weak evidence, since eight topics tie at 100. Say what a
+   simulation cannot show: whether students like, trust or follow the plan. Record the score limit as a known limit, not fixed.
+   Correct the earlier sentence that calls the pilot the primary validation so it does not read as if the pilot happened.
+   Keep the pilot questions and targets as a plan for later.
+2. README.md: a short "Validation" section before "How Codex was used" with the same honest summary in 2 to 3 sentences, a link
+   to that section and the npm run simulate command. Add entry 34 and PR #53 to the Test row.
+3. evidence/EVIDENCE_PACK.md: add Entry 34 (Stage Test, 2026-12-26) in the format of Entry 33, headless codex exec, GPT 6.2 Sol.
+   Run (a) medium wrote the script and tests; run (b) low is this documentation run. Paste both prompts verbatim, (a) from
+   _private/P-simulate.txt and (b) this prompt from _private/P-simulate-docs.txt. Result: PR #53, commit c946880, 339 tests,
+   11 of 12 checks passed. The commit, PR and live run were made outside the Codex runs. Add matching rows to the summary
+   table and update the model and effort totals.
+Write plainly. Do not invent opinions, quotes or users. Preserve all past entries.
+````
+
+**What Codex did** Run (a) wrote the simulation script and tests. Run (b) documented the results and the status of the planned pilot.
+
+**What I accepted/changed** The README validation text was reworded to give the simulation result first, and a wrong separator character was corrected. The commit, PR and live catalog run were made outside the Codex runs.
+
+**Result** [PR #53](https://github.com/Vijay-C-S/preppulse/pull/53), [c946880](https://github.com/Vijay-C-S/preppulse/commit/c946880). All 339 tests passed. The live catalog run passed 11 of 12 simulation checks.
+
+**Learning** A due review can put a topic first in the plan even when it ranks outside the top five by weakness score. The simulation cannot measure whether students follow the plan.
 
 ## Entry template
 
