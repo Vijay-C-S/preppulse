@@ -21,6 +21,8 @@ Students preparing for placements often return to familiar problems while topics
 
 Enter a public Codeforces handle, a LeetCode handle, or both. No login is needed.
 
+[Watch the demo video (2 min 14 s)](https://youtu.be/Cb-YZLPiMUc)
+
 ## Screenshots
 
 A daily plan for a real account, captured on 24 Dec 2026. Each problem says why it was chosen.
